@@ -11,13 +11,18 @@ import { BillingTab } from "@/features/billing/billing-tab";
 import { useBillingActions, useBillingPlayers, useLedger } from "@/features/billing/use-billing";
 import { CourtsTab } from "@/features/courts/courts-tab";
 import { readAutoStart, writeAutoStart } from "@/features/matchmaking/auto-start-setting";
+import type { CustomTeams } from "@/features/matchmaking/custom-match";
+import { CustomMatchDialog } from "@/features/matchmaking/custom-match-dialog";
+import { teamPlayers } from "@/features/matchmaking/match-view";
 import { ResetMatchmakingDialog } from "@/features/matchmaking/reset-matchmaking-dialog";
 import {
   useActiveMatches,
   useAutoFillCourts,
   useCancelQueuedMatch,
+  useCustomMatch,
   useFinishGame,
   useMatchHistory,
+  useRematchCourt,
   useResetMatchmaking,
   useStartNextMatch,
 } from "@/features/matchmaking/use-matchmaking";
@@ -50,6 +55,10 @@ export function QueuePage() {
   const cancelQueued = useCancelQueuedMatch(queueId);
   const finishGame = useFinishGame(queueId);
   const autoFill = useAutoFillCourts(queueId);
+  const customMatch = useCustomMatch(queueId);
+  const rematch = useRematchCourt(queueId);
+  // Open Custom match dialog; initialTeams = "Play again" from the Match Log.
+  const [customDialog, setCustomDialog] = useState<{ initialTeams?: CustomTeams } | null>(null);
   // Auto-start switch: remembered on this device for this queue. The value just
   // set wins over the stored one (which is read again when switching queues).
   const [autoStartSet, setAutoStartSet] = useState<{ queueId: string; on: boolean } | null>(null);
@@ -129,6 +138,26 @@ export function QueuePage() {
         },
       },
     );
+  };
+
+  const teamsOf = (match: MatchWithPlayers): CustomTeams => ({
+    team1: teamPlayers(match, 1).map((player) => player.player_id),
+    team2: teamPlayers(match, 2).map((player) => player.player_id),
+  });
+
+  // Rematch (owner, 2026-10-22: "round 2", "sila na agad"): the same teams play
+  // again on the same court right away, no rest; Up Next waits (database
+  // rematch_court). The court stays busy, so Auto-start has nothing to fill.
+  const rematchCourt = (courtNo: number) => {
+    const match = matches.find((item) => item.status === "started" && item.court_no === courtNo);
+    if (!match || rematch.isPending || finishGame.isPending) return;
+    rematch.mutate({ courtNo, matchId: match.id });
+  };
+
+  const createCustomMatch = (teams: CustomTeams) => {
+    customMatch.mutate(teams, {
+      onSuccess: () => setCustomDialog(null),
+    });
   };
 
   const toggleAutoStart = () => {
@@ -233,6 +262,18 @@ export function QueuePage() {
 
       {showRename && <RenameQueueDialog queue={queue} onClose={() => setShowRename(false)} />}
 
+      {customDialog && (
+        <CustomMatchDialog
+          players={players}
+          mode={queue.game_mode}
+          freeCourts={queue.court_count - matches.filter((match) => match.status === "started").length}
+          initialTeams={customDialog.initialTeams}
+          busy={customMatch.isPending}
+          onCreate={createCustomMatch}
+          onClose={() => setCustomDialog(null)}
+        />
+      )}
+
       {showResetDialog && (
         <ResetMatchmakingDialog
           busy={resetMatchmaking.isPending}
@@ -252,11 +293,14 @@ export function QueuePage() {
           players={players}
           matches={matches}
           matchLog={historyQuery.data ?? { entries: [], total: 0 }}
-          isStartingMatch={startMatch.isPending || autoFill.isPending}
+          isStartingMatch={startMatch.isPending || autoFill.isPending || customMatch.isPending}
           autoStart={autoStart}
           onToggleAutoStart={toggleAutoStart}
           isResetting={resetMatchmaking.isPending}
           onStartMatch={() => startMatch.mutate()}
+          onCustomMatch={() => setCustomDialog({})}
+          onRematchCourt={rematchCourt}
+          onPlayAgain={(match) => setCustomDialog({ initialTeams: teamsOf(match) })}
           onFinishCourt={finishCourt}
           onShowResetMatchmaking={() => setShowResetDialog(true)}
           onRenameQueue={() => setShowRename(true)}

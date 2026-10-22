@@ -10,6 +10,7 @@ import {
   getMatchmakingSnapshot,
   listActiveMatches,
   listMatchHistory,
+  rematchCourt,
   resetMatchmaking,
   type MatchWithPlayers,
 } from "@/services/matches";
@@ -31,6 +32,7 @@ vi.mock("@/services/matches", () => ({
   createMatch: vi.fn(),
   cancelQueuedMatch: vi.fn(),
   finishGame: vi.fn(),
+  rematchCourt: vi.fn(),
   resetMatchmaking: vi.fn(),
 }));
 
@@ -430,5 +432,123 @@ describe("auto-start", () => {
 
     expect(createMatch).not.toHaveBeenCalled();
     expect(await screen.findByText(/^Auto-start: a court is free, but /)).toBeInTheDocument();
+  });
+});
+
+describe("custom match and rematch (owner, 2026-10-22)", () => {
+  // The four free players Ana, Ben, Cy, Di as a match (team 1 = Ana + Ben).
+  const sameFour = (overrides: Partial<MatchWithPlayers>): MatchWithPlayers => ({
+    ...queuedMatch,
+    ...overrides,
+    match_players: players.map((player, index) => ({
+      match_id: overrides.id ?? "m1",
+      queue_id: "q1",
+      player_id: player.id,
+      team: index < 2 ? 1 : 2,
+      slot: (index % 2) + 1,
+      player_name: player.name,
+      player_skill: "intermediate" as const,
+    })),
+  });
+
+  beforeEach(() => {
+    vi.mocked(getQueue).mockReset().mockResolvedValue(queue);
+    vi.mocked(listPlayers).mockReset().mockResolvedValue(players);
+    vi.mocked(listActiveMatches).mockReset().mockResolvedValue([]);
+    vi.mocked(getMatchmakingSnapshot)
+      .mockReset()
+      .mockResolvedValue({ queue, players, memory: emptyPairMemory(), queuedCount: 0, startedCount: 0 });
+    vi.mocked(createMatch).mockReset().mockResolvedValue({ status: "assigned", courtNo: 1, matchNo: 5, queueLength: 0 });
+    vi.mocked(finishGame).mockReset();
+    vi.mocked(listMatchHistory).mockReset().mockResolvedValue({ entries: [], total: 0 });
+  });
+
+  it("the organizer picks the teams: Team 1 first, then Team 2", async () => {
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Custom" }));
+    const dialog = screen.getByRole("dialog", { name: "Custom match" });
+    const start = within(dialog).getByRole("button", { name: "Start match" });
+    expect(start).toBeDisabled();
+    // Ana + Cy against Ben + Di.
+    for (const name of ["Ana", "Cy", "Ben", "Di"]) {
+      fireEvent.click(within(within(dialog).getByRole("list", { name: "Free players" })).getByRole("button", { name: new RegExp(`^${name}`) }));
+    }
+    expect(within(within(dialog).getByRole("region", { name: "Team 1" })).getByText("Cy")).toBeInTheDocument();
+    expect(within(dialog).getByText("Perfectly balanced!")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(start);
+    });
+
+    expect(createMatch).toHaveBeenCalledWith({
+      queueId: "q1",
+      expectedVersion: 7,
+      team1: [1, 3],
+      team2: [2, 4],
+      balanceText: "Perfectly balanced!",
+      explanation: "Custom match picked by the organizer.",
+    });
+    expect(screen.queryByRole("dialog", { name: "Custom match" })).not.toBeInTheDocument();
+  });
+
+  it("says who is no longer free instead of saving", async () => {
+    vi.mocked(getMatchmakingSnapshot).mockResolvedValue({
+      queue,
+      players: players.map((player) => (player.name === "Di" ? { ...player, is_playing: true } : player)),
+      memory: emptyPairMemory(),
+      queuedCount: 0,
+      startedCount: 1,
+    });
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Custom" }));
+    const dialog = screen.getByRole("dialog", { name: "Custom match" });
+    for (const name of ["Ana", "Ben", "Cy", "Di"]) {
+      fireEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^${name}`) }));
+    }
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Start match" }));
+    });
+
+    expect(createMatch).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Di is no longer free/)).toBeInTheDocument();
+    // The dialog stays open to pick someone else.
+    expect(screen.getByRole("dialog", { name: "Custom match" })).toBeInTheDocument();
+  });
+
+  it("Rematch keeps the same teams on the same court right away (one step, Up Next waits)", async () => {
+    vi.mocked(listActiveMatches).mockResolvedValue([
+      sameFour({ id: "m1", status: "started", queue_order: null, court_no: 1, match_no: 4, started_at: new Date().toISOString() }),
+    ]);
+    vi.mocked(rematchCourt).mockResolvedValue({ courtNo: 1, matchNo: 5 });
+    renderApp(routes, "/queue/q1");
+
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /^Rematch on Court 1/ }));
+    });
+
+    expect(rematchCourt).toHaveBeenCalledWith("q1", 1, "m1");
+    // Not "finish, then a new match" (that would give the court to Up Next first).
+    expect(finishGame).not.toHaveBeenCalled();
+    expect(createMatch).not.toHaveBeenCalled();
+    expect(await screen.findByText(/Rematch on Court 1/, { selector: "*:not(button)" })).toBeInTheDocument();
+  });
+
+  it("Play again in the Match Log opens a custom match with the same teams", async () => {
+    vi.mocked(listMatchHistory).mockResolvedValue({
+      entries: [sameFour({ id: "h1", status: "completed", queue_order: null, court_no: 1, match_no: 3, completed_at: "2026-10-22T10:20:00Z" })],
+      total: 1,
+    });
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Match Log (1)" }));
+    fireEvent.click(screen.getByRole("button", { name: "Play again" }));
+    const dialog = screen.getByRole("dialog", { name: "Custom match" });
+    expect(within(within(dialog).getByRole("region", { name: "Team 2" })).getByText("Di")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Start match" }));
+    });
+
+    expect(vi.mocked(createMatch).mock.calls[0][0]).toMatchObject({ team1: [1, 2], team2: [3, 4] });
   });
 });

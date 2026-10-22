@@ -810,6 +810,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      rematch_court: {
+        Args: { p_court_no: number; p_match_id: string; p_queue_id: string }
+        Returns: Json
+      }
       remove_player: {
         Args: { p_player_id: number; p_queue_id: string }
         Returns: undefined

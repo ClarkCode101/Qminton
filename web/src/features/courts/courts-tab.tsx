@@ -27,6 +27,10 @@ interface Props {
   onToggleAutoStart: () => void;
   isResetting: boolean;
   onStartMatch: () => void;
+  // Custom match / rematch (owner, 2026-10-22).
+  onCustomMatch: () => void;
+  onRematchCourt: (courtNo: number) => void;
+  onPlayAgain: (match: MatchWithPlayers) => void;
   onFinishCourt: (courtNo: number) => void;
   onShowResetMatchmaking: () => void;
   onRenameQueue: () => void;
@@ -74,6 +78,9 @@ export function CourtsTab({
   onToggleAutoStart,
   isResetting,
   onStartMatch,
+  onCustomMatch,
+  onRematchCourt,
+  onPlayAgain,
   onFinishCourt,
   onShowResetMatchmaking,
   onRenameQueue,
@@ -117,7 +124,14 @@ export function CourtsTab({
 
       {overlay === "match-log" && (
         <OverlayPanel eyebrow="Match Log" title="Recent results" maxWidthClassName="max-w-3xl" onClose={() => setOverlay(null)}>
-          <MatchLogList matches={matchLog.entries} mode={queue.game_mode} />
+          <MatchLogList
+            matches={matchLog.entries}
+            mode={queue.game_mode}
+            onPlayAgain={(match) => {
+              setOverlay(null);
+              onPlayAgain(match);
+            }}
+          />
         </OverlayPanel>
       )}
 
@@ -129,7 +143,7 @@ export function CourtsTab({
           maxWidthClassName="max-w-6xl"
           onClose={() => setOverlay(null)}
         >
-          <CourtsGrid courts={courts} onFinish={onFinishCourt} />
+          <CourtsGrid courts={courts} onFinish={onFinishCourt} onRematch={onRematchCourt} />
         </OverlayPanel>
       )}
 
@@ -184,6 +198,16 @@ export function CourtsTab({
                       }`}
                     >
                       {isStartingMatch ? "Picking teams..." : matchAction.label}
+                    </button>
+                    {/* Owner, 2026-10-22: the organizer picks the teams (requests, rematches). */}
+                    <button
+                      type="button"
+                      onClick={onCustomMatch}
+                      disabled={isStartingMatch}
+                      title="Pick the teams yourself"
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 shadow-sm transition-colors hover:bg-slate-50 cursor-pointer disabled:cursor-wait disabled:opacity-60"
+                    >
+                      Custom
                     </button>
                     <button
                       type="button"
@@ -303,7 +327,7 @@ export function CourtsTab({
                 {/* Up Next always sits under the courts (owner's choice: a side column
                     next to the courts was tried and looked worse with 4+ courts). */}
                 <div className="grid content-start gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
-                  <CourtsGrid courts={courts} onFinish={onFinishCourt} />
+                  <CourtsGrid courts={courts} onFinish={onFinishCourt} onRematch={onRematchCourt} />
                   <UpNextSection matches={queuedMatches} mode={queue.game_mode} onViewAll={() => setOverlay("up-next")} />
                 </div>
               </div>

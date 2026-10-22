@@ -92,6 +92,15 @@ export async function createMatch(input: {
   return { status: result.status, courtNo: result.court_no, matchNo: result.match_no, queueLength: result.queue_length };
 }
 
+// Rematch (owner, 2026-10-22): the same teams again on the same court, right
+// away (no rest, Up Next untouched). p_match_id guards against a double tap.
+export async function rematchCourt(queueId: string, courtNo: number, matchId: string): Promise<{ courtNo: number; matchNo: number }> {
+  const { data, error } = await supabase.rpc("rematch_court", { p_queue_id: queueId, p_court_no: courtNo, p_match_id: matchId });
+  if (error) throw error;
+  const result = data as { court_no: number; match_no: number };
+  return { courtNo: result.court_no, matchNo: result.match_no };
+}
+
 export async function cancelQueuedMatch(queueId: string, matchId: string): Promise<void> {
   const { error } = await supabase.rpc("cancel_queued_match", { p_queue_id: queueId, p_match_id: matchId });
   if (error) throw error;

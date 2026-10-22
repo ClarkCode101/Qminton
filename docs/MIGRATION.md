@@ -380,6 +380,31 @@ right) **without animation**, so both were thrown away and the screen stays as c
   **Courts | Billing**; on phones the two tabs share the width. Removed: `player-stats-table.tsx`,
   `usePlayerBilledTotals` / `listPlayerBilledTotals` / `playerKeys.billed`, the empty-workspace Players
   preview. Tests: 188.
+- **Custom match + Rematch** (owner, 2026-10-22: players ask to be teammates / opponents, or for a "round
+  2"; owner chose this part first). No SQL: `create_match` already takes any teams of free players (not
+  playing / in Up Next / on break; resting players allowed) and re-checks them. Courts tab: **"Custom"**
+  button next to the main button → `custom-match-dialog.tsx` (Team 1 / vs / Team 2 boxes with ✕, search,
+  grid of free players with skill dot + "Rest N"; a tap fills Team 1 then Team 2, tap again removes;
+  balance text; "Start match" or "Add to Up Next"). `features/matchmaking/custom-match.ts` (+ tests);
+  `useCustomMatch` (fresh snapshot → "X is no longer free…" before saving, explanation "Custom match picked
+  by the organizer.", one retry on a version conflict). Court card: **"Rematch"** next to Finish Game.
+  First version = finish + custom match (Up Next took the court first); owner: "they play again right
+  away, no rest" → SQL `20261103120000_rematch_court.sql` = `rematch_court(queue, court, match_id)`:
+  completes the match and starts the same teams (same sides / slots) on the **same court** in one step,
+  rest 0, **Up Next untouched**, via `private.apply_match_start` (new match number, pair memory, games +1,
+  game rate "Game rate for match #N"). Same double-tap guard as finish_game. Dry-run
+  `supabase/dry-runs/20261103_rematch_court_dry_run.sql` via MCP: 12/12 OK. **Applied via MCP as
+  `rematch_court`** (owner's OK 2026-10-22); verified: security definer, authenticated only, anon can't.
+  The court timer restarts at 0:00 (new match = new started_at; owner asked, kept); the first round stays
+  in the Match Log as Finished.
+  Toast "Rematch on Court 1 / Same teams again (match #N)". Match Log: **"Play again"** on finished matches
+  opens the dialog with those teams (players not free now are left out, listed in an amber note). Billing
+  and pair memory as for any match (game rate on start; teammates count for "never repeat teammates").
+  Court is still the random free one (owner chose not to pick the court).
+  **Next (part B, needs SQL): swap a player** on a court / in Up Next (someone quits, or moves to another
+  court). Owner chose for billing: only the replacement is charged (the one who leaves gets the game rate
+  back).
+  Checked at 1280×800 and 390px. Tests: 197.
 
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.

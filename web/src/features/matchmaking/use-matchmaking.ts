@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 
-import { pickMatch, type EnginePlayer } from "@/features/matchmaking/engine";
+import { CUSTOM_MATCH_EXPLANATION, isPickable, type CustomTeams } from "@/features/matchmaking/custom-match";
+import { buildBalanceText, pickMatch, type EnginePlayer } from "@/features/matchmaking/engine";
 import { buildMatchToastMessage } from "@/features/matchmaking/match-view";
 import { queueKeys } from "@/features/queues/use-queues";
 import { useToast } from "@/hooks/use-toast";
@@ -12,6 +13,7 @@ import {
   getMatchmakingSnapshot,
   listActiveMatches,
   listMatchHistory,
+  rematchCourt,
   resetMatchmaking,
   type CreateMatchResult,
   type MatchWithPlayers,
@@ -110,6 +112,59 @@ export function useStartNextMatch(queueId: string) {
   });
 }
 
+// Custom match / rematch (owner, 2026-10-22): the organizer's own teams, saved
+// with the same create_match (free court, else Up Next; game rate as usual).
+// Reads fresh data first so a player who just got busy gets a clear message,
+// and retries once if another device changed the queue in between.
+export function useCustomMatch(queueId: string) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  return useMutation({
+    mutationFn: async (teams: CustomTeams) => {
+      for (let attempt = 0; ; attempt += 1) {
+        const snapshot = await getMatchmakingSnapshot(queueId);
+        const byId = new Map(snapshot.players.map((player) => [player.id, player]));
+        const pick = (ids: number[]) =>
+          ids.map((id) => {
+            const player = byId.get(id);
+            if (!player) throw { code: "P0001", message: "A picked player is no longer in the queue." };
+            if (!isPickable(player)) {
+              throw { code: "P0001", message: `${player.name} is no longer free (on a court, in Up Next or on a break).` };
+            }
+            return player;
+          });
+        const team1 = pick(teams.team1);
+        const team2 = pick(teams.team2);
+        const balanceText = buildBalanceText(team1, team2);
+
+        try {
+          const result = await createMatch({
+            queueId,
+            expectedVersion: snapshot.queue.version,
+            team1: teams.team1,
+            team2: teams.team2,
+            balanceText,
+            explanation: CUSTOM_MATCH_EXPLANATION,
+          });
+          return { result, team1, team2, balanceText, mode: snapshot.queue.game_mode };
+        } catch (error) {
+          const isConflict = typeof error === "object" && error !== null && "message" in error && error.message === VERSION_CONFLICT;
+          if (!isConflict || attempt >= 1) throw error;
+        }
+      }
+    },
+    onSuccess: ({ result, team1, team2, balanceText, mode }) => {
+      showToast(buildMatchToastMessage(mode, result, team1, team2, balanceText), "success");
+      reloadQueue(queryClient, queueId);
+    },
+    onError: (error) => {
+      showToast(toUserMessage(error, "Failed to create the match"), "error");
+      reloadQueue(queryClient, queueId);
+    },
+  });
+}
+
 interface AutoMade {
   result: CreateMatchResult;
   team1: EnginePlayer[];
@@ -191,6 +246,24 @@ export function useAutoFillCourts(queueId: string) {
     },
     onError: (error) => {
       showToast(toUserMessage(error, "Auto-start could not start a match"), "error");
+      reloadQueue(queryClient, queueId);
+    },
+  });
+}
+
+// "Rematch" on a court: the same teams play again on that court right away.
+export function useRematchCourt(queueId: string) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  return useMutation({
+    mutationFn: ({ courtNo, matchId }: { courtNo: number; matchId: string }) => rematchCourt(queueId, courtNo, matchId),
+    onSuccess: ({ courtNo, matchNo }) => {
+      showToast(`Rematch on Court ${courtNo}\nSame teams again (match #${matchNo})`, "success");
+      reloadQueue(queryClient, queueId);
+    },
+    onError: (error) => {
+      showToast(toUserMessage(error, "Failed to start the rematch"), "error");
       reloadQueue(queryClient, queueId);
     },
   });

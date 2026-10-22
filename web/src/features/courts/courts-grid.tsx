@@ -4,12 +4,14 @@ import { useElapsedTime } from "@/features/courts/use-elapsed-time";
 function CourtCard({
   court,
   onFinish,
+  onRematch,
   readOnly,
   compact,
   dense,
 }: {
   court: CourtView;
   onFinish?: (courtNo: number) => void;
+  onRematch?: (courtNo: number) => void;
   readOnly: boolean;
   compact?: boolean;
   dense?: boolean;
@@ -112,13 +114,26 @@ function CourtCard({
             </span>
           </div>
           {!readOnly && onFinish && (
-            <button
-              type="button"
-              onClick={() => onFinish(court.courtNo)}
-              className={`${tightCompact ? "rounded-md px-3 py-1.5 text-xs" : "rounded-lg px-4 py-2 text-sm"} bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 cursor-pointer font-semibold text-white shadow-sm transition-colors`}
-            >
-              Finish Game
-            </button>
+            <div className="flex items-center gap-2">
+              {/* Owner, 2026-10-22: same four again ("round 2") = finish + the same teams. */}
+              {onRematch && (
+                <button
+                  type="button"
+                  onClick={() => onRematch(court.courtNo)}
+                  aria-label={`Rematch on ${courtName}: finish and play the same teams again`}
+                  className={`${tightCompact ? "rounded-md px-2.5 py-1.5 text-xs" : "rounded-lg px-3 py-2 text-sm"} border border-emerald-200 bg-white font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 cursor-pointer`}
+                >
+                  Rematch
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => onFinish(court.courtNo)}
+                className={`${tightCompact ? "rounded-md px-3 py-1.5 text-xs" : "rounded-lg px-4 py-2 text-sm"} bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 cursor-pointer font-semibold text-white shadow-sm transition-colors`}
+              >
+                Finish Game
+              </button>
+            </div>
           )}
         </div>
       ) : (
@@ -133,6 +148,8 @@ function CourtCard({
 interface Props {
   courts: CourtView[];
   onFinish?: (courtNo: number) => void;
+  // Finish and start the same teams again (shown next to Finish Game).
+  onRematch?: (courtNo: number) => void;
   readOnly?: boolean;
   compact?: boolean;
   dense?: boolean;
@@ -141,9 +158,17 @@ interface Props {
 // Ported from the old CourtsGrid: the Courts tab (with Finish Game), the
 // courts overlay and the empty home workspace (read-only). The public display
 // has its own TV-sized card (features/display/display-court.tsx).
-export function CourtsGrid({ courts, onFinish, readOnly = false, compact = false, dense = false }: Props) {
+export function CourtsGrid({ courts, onFinish, onRematch, readOnly = false, compact = false, dense = false }: Props) {
   const cards = courts.map((court) => (
-    <CourtCard key={court.courtNo} court={court} onFinish={onFinish} readOnly={readOnly} compact={compact} dense={dense} />
+    <CourtCard
+      key={court.courtNo}
+      court={court}
+      onFinish={onFinish}
+      onRematch={onRematch}
+      readOnly={readOnly}
+      compact={compact}
+      dense={dense}
+    />
   ));
 
   if (compact) {
