@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { EMPTY_TEAMS, isComplete, isPickable, startingTeams, teamOf, togglePick } from "@/features/matchmaking/custom-match";
+import { assignPick, canAssign, EMPTY_TEAMS, isComplete, isPickable, startingTeams, teamOf } from "@/features/matchmaking/custom-match";
 import type { Player } from "@/services/players";
 
 function makePlayer(id: number, overrides: Partial<Player> = {}): Player {
@@ -25,27 +25,39 @@ function makePlayer(id: number, overrides: Partial<Player> = {}): Player {
 }
 
 describe("custom match picking", () => {
-  it("fills Team 1 first, then Team 2, and stops when both are full", () => {
+  it("puts each player in the team whose button was tapped", () => {
     let teams = EMPTY_TEAMS;
-    for (const id of [1, 2, 3, 4, 5]) teams = togglePick(teams, id, 2);
-    expect(teams).toEqual({ team1: [1, 2], team2: [3, 4] });
+    teams = assignPick(teams, 1, 2, 2);
+    teams = assignPick(teams, 2, 1, 2);
+    teams = assignPick(teams, 3, 2, 2);
+    teams = assignPick(teams, 4, 1, 2);
+    expect(teams).toEqual({ team1: [2, 4], team2: [1, 3] });
     expect(isComplete(teams, 2)).toBe(true);
     expect(teamOf(teams, 3)).toBe(2);
     expect(teamOf(teams, 5)).toBeNull();
   });
 
-  it("tapping a picked player takes them out, and the next tap fills that slot", () => {
-    let teams = { team1: [1, 2], team2: [3, 4] };
-    teams = togglePick(teams, 2, 2);
-    expect(teams).toEqual({ team1: [1], team2: [3, 4] });
-    expect(isComplete(teams, 2)).toBe(false);
-    expect(togglePick(teams, 9, 2)).toEqual({ team1: [1, 9], team2: [3, 4] });
+  it("a full team takes nobody else (its button is disabled)", () => {
+    const teams = { team1: [1, 2], team2: [3] };
+    expect(assignPick(teams, 5, 1, 2)).toEqual(teams);
+    expect(canAssign(teams, 5, 1, 2)).toBe(false);
+    expect(canAssign(teams, 5, 2, 2)).toBe(true);
+    // A player already in the full team can still be tapped (to take them out).
+    expect(canAssign(teams, 1, 1, 2)).toBe(true);
+  });
+
+  it("the same team again takes them out; the other team moves them", () => {
+    const teams = { team1: [1, 2], team2: [3] };
+    expect(assignPick(teams, 2, 1, 2)).toEqual({ team1: [1], team2: [3] });
+    expect(assignPick(teams, 2, 2, 2)).toEqual({ team1: [1], team2: [3, 2] });
   });
 
   it("singles: one player per team", () => {
     let teams = EMPTY_TEAMS;
-    for (const id of [1, 2, 3]) teams = togglePick(teams, id, 1);
-    expect(teams).toEqual({ team1: [1], team2: [2] });
+    teams = assignPick(teams, 1, 1, 1);
+    teams = assignPick(teams, 2, 1, 1);
+    expect(teams).toEqual({ team1: [1], team2: [] });
+    teams = assignPick(teams, 2, 2, 1);
     expect(isComplete(teams, 1)).toBe(true);
   });
 

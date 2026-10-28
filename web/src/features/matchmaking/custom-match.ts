@@ -31,13 +31,23 @@ export function teamOf(teams: CustomTeams, playerId: number): 1 | 2 | null {
   return null;
 }
 
-// Tapping a player: puts them in the first open slot (Team 1 first), or takes
-// them out if they were already picked. Nothing happens when both teams are full.
-export function togglePick(teams: CustomTeams, playerId: number, teamSize: number): CustomTeams {
-  if (teamOf(teams, playerId) !== null) return removePick(teams, playerId);
-  if (teams.team1.length < teamSize) return { ...teams, team1: [...teams.team1, playerId] };
-  if (teams.team2.length < teamSize) return { ...teams, team2: [...teams.team2, playerId] };
-  return teams;
+// The "1" / "2" buttons on a player (owner, 2026-10-28: dragging was hard on a
+// tablet, so one tap says which team). Tapping the team they are already in
+// takes them out; tapping the other team moves them there. Nothing happens
+// when that team is full (the button is disabled then).
+export function assignPick(teams: CustomTeams, playerId: number, team: 1 | 2, teamSize: number): CustomTeams {
+  const current = teamOf(teams, playerId);
+  if (current === team) return removePick(teams, playerId);
+  const target = team === 1 ? teams.team1 : teams.team2;
+  if (target.length >= teamSize) return teams;
+  const without = removePick(teams, playerId);
+  return team === 1 ? { ...without, team1: [...without.team1, playerId] } : { ...without, team2: [...without.team2, playerId] };
+}
+
+// Whether the "1" / "2" button for this player can be used.
+export function canAssign(teams: CustomTeams, playerId: number, team: 1 | 2, teamSize: number): boolean {
+  if (teamOf(teams, playerId) === team) return true;
+  return (team === 1 ? teams.team1 : teams.team2).length < teamSize;
 }
 
 export function removePick(teams: CustomTeams, playerId: number): CustomTeams {

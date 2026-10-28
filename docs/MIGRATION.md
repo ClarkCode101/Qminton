@@ -401,6 +401,12 @@ right) **without animation**, so both were thrown away and the screen stays as c
   opens the dialog with those teams (players not free now are left out, listed in an amber note). Billing
   and pair memory as for any match (game rate on start; teammates count for "never repeat teammates").
   Court is still the random free one (owner chose not to pick the court).
+  Follow-up (owner 2026-10-28 asked for drag; chose my suggestion instead: dragging is hard on a tablet
+  and needs a new library): each free player has a **"1" and a "2" button** (36px) to put them straight in
+  that team; the same button again takes them out, the other one moves them; a full team's button is
+  disabled. One color per team everywhere in the dialog: Team 1 blue, Team 2 indigo (team box, pressed
+  button, picked player's tile). One player per row on phones. `assignPick` / `canAssign` replace the old
+  "fill Team 1 then Team 2" tap. Tests: 198.
   **Next (part B, needs SQL): swap a player** on a court / in Up Next (someone quits, or moves to another
   court). Owner chose for billing: only the replacement is charged (the one who leaves gets the game rate
   back).

@@ -2,13 +2,14 @@ import { useEffect, useId, useState } from "react";
 
 import { CloseButton } from "@/components/close-button";
 import {
+  assignPick,
+  canAssign,
   isComplete,
   isPickable,
   removePick,
   startingTeams,
   teamOf,
   teamSizeFor,
-  togglePick,
   type CustomTeams,
 } from "@/features/matchmaking/custom-match";
 import { buildBalanceText } from "@/features/matchmaking/engine";
@@ -29,10 +30,30 @@ interface Props {
   onClose: () => void;
 }
 
+// One color per team, used by the team box, the player's "1" / "2" buttons
+// and a picked player's tile, so it's clear at a glance who is where.
+const TEAM_STYLE = {
+  1: {
+    box: "border-blue-200 bg-blue-50/60",
+    label: "text-blue-700",
+    tile: "border-blue-300 bg-blue-50",
+    on: "border-blue-600 bg-blue-600 text-white",
+    off: "border-blue-200 bg-white text-blue-700 hover:bg-blue-50",
+  },
+  2: {
+    box: "border-indigo-200 bg-indigo-50/60",
+    label: "text-indigo-700",
+    tile: "border-indigo-300 bg-indigo-50",
+    on: "border-indigo-600 bg-indigo-600 text-white",
+    off: "border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-50",
+  },
+} as const;
+
 // Custom match (owner, 2026-10-22): the organizer picks the teams, e.g. when
-// players ask to play together or against each other. Tap players to fill
-// Team 1, then Team 2; tap again (or ✕) to take them out. Closes with ✕,
-// Cancel or Esc only (form dialog rule).
+// players ask to play together or against each other. Each player has a "1"
+// and a "2" button (owner, 2026-10-28: clearer than dragging, and works on a
+// tablet); tap it again, or ✕ in the team box, to take them out. Closes with
+// ✕, Cancel or Esc only (form dialog rule).
 export function CustomMatchDialog({ players, mode, freeCourts, initialTeams, busy, onCreate, onClose }: Props) {
   const ids = useId();
   const teamSize = teamSizeFor(mode);
@@ -71,7 +92,7 @@ export function CustomMatchDialog({ players, mode, freeCourts, initialTeams, bus
             <h2 id={`${ids}-title`} className="text-lg font-bold text-slate-900">
               Custom match
             </h2>
-            <p className="mt-0.5 text-sm text-slate-500">Tap players to fill Team 1, then Team 2.</p>
+            <p className="mt-0.5 text-sm text-slate-500">Tap 1 or 2 next to a player to put them in that team.</p>
           </div>
           <CloseButton label="Close custom match" onClick={onClose} disabled={busy} size="sm" />
         </div>
@@ -119,31 +140,44 @@ export function CustomMatchDialog({ players, mode, freeCourts, initialTeams, bus
           ) : shown.length === 0 ? (
             <p className="py-6 text-center text-sm text-slate-500">No free player named "{search.trim()}".</p>
           ) : (
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label="Free players">
+            // Phones: one per row, so the name fits beside the 1 / 2 buttons.
+            <ul className="grid grid-cols-1 gap-2 min-[480px]:grid-cols-2 md:grid-cols-3" aria-label="Free players">
               {shown.map((player) => {
                 const team = teamOf(teams, player.id);
-                const disabled = team === null && full;
+                const unavailable = team === null && full;
                 return (
-                  <li key={player.id}>
-                    <button
-                      type="button"
-                      aria-pressed={team !== null}
-                      disabled={disabled}
-                      onClick={() => setTeams((current) => togglePick(current, player.id, teamSize))}
-                      className={`flex min-h-12 w-full items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
-                        team !== null ? "border-blue-300 bg-blue-50" : "border-slate-200 bg-white hover:border-sky-200 hover:bg-sky-50/50"
-                      }`}
-                    >
-                      <SkillDot skill={player.skill} />
-                      <span className="min-w-0 flex-1">
-                        <span className="line-clamp-2 text-sm font-semibold leading-tight text-slate-800">{player.name}</span>
-                        <span className="text-[11px] text-slate-500">
-                          {SKILL_LABELS[player.skill]}
-                          {player.rest_games_needed > 0 ? ` · Rest ${player.rest_games_needed}` : ""}
-                        </span>
+                  <li
+                    key={player.id}
+                    className={`flex min-h-12 items-center gap-2 rounded-xl border py-1.5 pl-2.5 pr-1.5 transition-colors ${
+                      team !== null ? TEAM_STYLE[team].tile : "border-slate-200 bg-white"
+                    } ${unavailable ? "opacity-50" : ""}`}
+                  >
+                    <SkillDot skill={player.skill} />
+                    <span className="min-w-0 flex-1">
+                      <span className="line-clamp-2 text-sm font-semibold leading-tight text-slate-800">{player.name}</span>
+                      <span className="text-[11px] text-slate-500">
+                        {SKILL_LABELS[player.skill]}
+                        {player.rest_games_needed > 0 ? ` · Rest ${player.rest_games_needed}` : ""}
                       </span>
-                      {team !== null && <span className="shrink-0 text-[11px] font-bold text-blue-700">Team {team}</span>}
-                    </button>
+                    </span>
+                    {([1, 2] as const).map((option) => {
+                      const isIn = team === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          aria-pressed={isIn}
+                          aria-label={isIn ? `Take ${player.name} out of Team ${option}` : `Put ${player.name} in Team ${option}`}
+                          disabled={!canAssign(teams, player.id, option, teamSize)}
+                          onClick={() => setTeams((current) => assignPick(current, player.id, option, teamSize))}
+                          className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-sm font-black transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-30 ${
+                            isIn ? TEAM_STYLE[option].on : TEAM_STYLE[option].off
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
                   </li>
                 );
               })}
@@ -194,8 +228,8 @@ function TeamBox({
 }) {
   const empty = Math.max(0, teamSize - players.length);
   return (
-    <section aria-label={`Team ${team}`} className={`row-start-1 min-w-0 rounded-2xl border border-sky-100 bg-sky-50/50 p-2 ${className}`}>
-      <p className="px-1 text-[11px] font-bold uppercase tracking-[0.14em] text-sky-700">Team {team}</p>
+    <section aria-label={`Team ${team}`} className={`row-start-1 min-w-0 rounded-2xl border p-2 ${TEAM_STYLE[team].box} ${className}`}>
+      <p className={`px-1 text-[11px] font-bold uppercase tracking-[0.14em] ${TEAM_STYLE[team].label}`}>Team {team}</p>
       <ul className="mt-1.5 space-y-1.5">
         {players.map((player) => (
           <li key={player.id} className="flex min-h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white pl-2.5 pr-1">

@@ -471,10 +471,14 @@ describe("custom match and rematch (owner, 2026-10-22)", () => {
     const start = within(dialog).getByRole("button", { name: "Start match" });
     expect(start).toBeDisabled();
     // Ana + Cy against Ben + Di.
-    for (const name of ["Ana", "Cy", "Ben", "Di"]) {
-      fireEvent.click(within(within(dialog).getByRole("list", { name: "Free players" })).getByRole("button", { name: new RegExp(`^${name}`) }));
+    // The "1" / "2" button next to each player says which team.
+    for (const [name, team] of [["Ana", 1], ["Ben", 2], ["Cy", 1], ["Di", 2]] as const) {
+      fireEvent.click(within(dialog).getByRole("button", { name: `Put ${name} in Team ${team}` }));
     }
     expect(within(within(dialog).getByRole("region", { name: "Team 1" })).getByText("Cy")).toBeInTheDocument();
+    // Team 1 is full: nobody else can be put in it; tapping "1" on Cy again takes Cy out.
+    expect(within(dialog).queryByRole("button", { name: "Put Di in Team 1" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Take Cy out of Team 1" })).toHaveAttribute("aria-pressed", "true");
     expect(within(dialog).getByText("Perfectly balanced!")).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(start);
@@ -503,8 +507,8 @@ describe("custom match and rematch (owner, 2026-10-22)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Custom" }));
     const dialog = screen.getByRole("dialog", { name: "Custom match" });
-    for (const name of ["Ana", "Ben", "Cy", "Di"]) {
-      fireEvent.click(within(dialog).getByRole("button", { name: new RegExp(`^${name}`) }));
+    for (const [name, team] of [["Ana", 1], ["Ben", 1], ["Cy", 2], ["Di", 2]] as const) {
+      fireEvent.click(within(dialog).getByRole("button", { name: `Put ${name} in Team ${team}` }));
     }
     await act(async () => {
       fireEvent.click(within(dialog).getByRole("button", { name: "Start match" }));
