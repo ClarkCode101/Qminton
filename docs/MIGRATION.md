@@ -484,6 +484,17 @@ toolbar** (overlay, no new tab, not on the public display). Per session only (pl
 - `database.ts` edited by hand in the generator's format (MCP type generation declined). Tests: 212. Screenshots
   1280 / 390 checked.
 
+### 🧪 Auto-start "changed on another device" fix (owner's screenshot 2026-10-30; committed, owner pushes)
+Green "Court is now available" + red "This queue was changed on another device." Cause: with Auto-start on, two
+Auto-start runs could go at once on the same screen (two courts finished quickly, a court added, a QR check-in);
+each one's pick became stale (version check), and after one retry it showed that error; a court could stay empty.
+No data was ever wrong (the version check refused the stale pick). Fix (frontend only):
+- `useAutoFillCourts` returns `run()`: **one run at a time**; a run asked for while one is busy happens right after
+  it, once, with fresh data. Callers use `autoFill.run()`.
+- `fillFreeCourts` retries a version conflict **up to 3 times** quietly; then "Auto-start: the courts changed while
+  picking. Tap Start Next Match if a court is free." (not "another device"). Start Next Match is unchanged.
+- Tests: 3 new (quiet retry, the new message after 3, one run at a time; the last fails without the guard). 215.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

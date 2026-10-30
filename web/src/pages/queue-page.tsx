@@ -138,7 +138,7 @@ export function QueuePage() {
         // Auto-start: fill any free court with a new match and keep 1 match
         // ready in Up Next (a waiting Up Next match takes the court first).
         onSuccess: () => {
-          if (autoStart) autoFill.mutate();
+          if (autoStart) void autoFill.run();
         },
       },
     );
@@ -170,7 +170,7 @@ export function QueuePage() {
     writeAutoStart(queueId, on);
     setAutoStartSet({ queueId, on });
     // Owner's choice: switching it on fills the free courts right away.
-    if (on) autoFill.mutate();
+    if (on) void autoFill.run();
   };
 
   const confirmReset = async (includePlayersOnBreak: boolean) => {
@@ -199,7 +199,7 @@ export function QueuePage() {
       showToast("Courts updated", "success");
       // A new court first takes a waiting Up Next match (database rule); with
       // Auto-start on, any court still free gets a new match too.
-      if (autoStart && courtCount > queue.court_count) autoFill.mutate();
+      if (autoStart && courtCount > queue.court_count) void autoFill.run();
     } catch (error) {
       showToast(toUserMessage(error, "Failed to update courts"), "error");
     }

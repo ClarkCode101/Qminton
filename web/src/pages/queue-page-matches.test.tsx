@@ -410,6 +410,72 @@ describe("auto-start", () => {
     expect(await screen.findByText("Auto-start: started 1 match (Court 2) + 1 ready in Up Next")).toBeInTheDocument();
   });
 
+  it("tries again quietly when the queue changed while picking (owner's screenshot, 2026-10-30)", async () => {
+    window.localStorage.setItem("qminton:auto-start:q1", "on");
+    vi.mocked(listActiveMatches).mockResolvedValue([running]);
+    vi.mocked(getMatchmakingSnapshot)
+      .mockResolvedValueOnce(snapshot(1))
+      .mockResolvedValueOnce(snapshot(1))
+      .mockResolvedValueOnce(snapshot(1))
+      .mockResolvedValue(snapshot(2));
+    vi.mocked(createMatch)
+      .mockRejectedValueOnce(conflict)
+      .mockRejectedValueOnce(conflict)
+      .mockResolvedValueOnce({ status: "assigned", courtNo: 2, matchNo: 5, queueLength: 0 });
+    renderApp(routes, "/queue/q1");
+
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /without a result/ }));
+    });
+
+    expect(createMatch).toHaveBeenCalledTimes(4);
+    expect(await screen.findByText("Auto-start: started 1 match (Court 2) + 1 ready in Up Next")).toBeInTheDocument();
+    expect(screen.queryByText(/another device/)).not.toBeInTheDocument();
+  });
+
+  it("after 3 tries says what to do, not 'another device'", async () => {
+    window.localStorage.setItem("qminton:auto-start:q1", "on");
+    vi.mocked(listActiveMatches).mockResolvedValue([running]);
+    vi.mocked(getMatchmakingSnapshot).mockResolvedValue(snapshot(1));
+    vi.mocked(createMatch).mockRejectedValue(conflict);
+    renderApp(routes, "/queue/q1");
+
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: /without a result/ }));
+    });
+
+    expect(createMatch).toHaveBeenCalledTimes(3);
+    expect(
+      await screen.findByText("Auto-start: the courts changed while picking. Tap Start Next Match if a court is free."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/another device/)).not.toBeInTheDocument();
+  });
+
+  it("runs one Auto-start at a time; a second request runs right after the first", async () => {
+    let releaseFirst: (value: ReturnType<typeof snapshot>) => void = () => {};
+    vi.mocked(getMatchmakingSnapshot)
+      .mockReturnValueOnce(new Promise((resolve) => (releaseFirst = resolve)))
+      .mockResolvedValue(snapshot(2, 1));
+    vi.mocked(updateQueueSettings).mockReset().mockResolvedValue(queue);
+    renderApp(routes, "/queue/q1");
+
+    // Switching it on starts a run (waiting on its first read)...
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("switch", { name: "Auto-start" }));
+    });
+    // ...and adding a court asks for another while it is still busy.
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Increase court count" }));
+    });
+    expect(getMatchmakingSnapshot).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      releaseFirst(snapshot(2, 1));
+    });
+    // The second run happened after the first finished.
+    expect(getMatchmakingSnapshot).toHaveBeenCalledTimes(2);
+  });
+
   it("fills a newly added court when it is on", async () => {
     window.localStorage.setItem("qminton:auto-start:q1", "on");
     vi.mocked(listActiveMatches).mockResolvedValue([running]);

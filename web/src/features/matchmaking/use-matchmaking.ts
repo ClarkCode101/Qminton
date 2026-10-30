@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 
 import { CUSTOM_MATCH_EXPLANATION, isPickable, type CustomTeams } from "@/features/matchmaking/custom-match";
 import { buildBalanceText, pickMatch, type EnginePlayer } from "@/features/matchmaking/engine";
@@ -242,14 +243,49 @@ async function fillFreeCourts(queueId: string) {
         break;
       } catch (error) {
         const isConflict = typeof error === "object" && error !== null && "message" in error && error.message === VERSION_CONFLICT;
-        if (!isConflict || attempt >= 1) throw error;
+        if (!isConflict) throw error;
+        // The queue changed while picking (usually this same screen: another
+        // court finished, a QR check-in...). Read again and pick again, quietly.
+        if (attempt >= AUTO_START_ATTEMPTS - 1) throw { code: "P0001", message: AUTO_START_GAVE_UP };
       }
     }
   }
   return { made, mode, stopReason: null };
 }
 
+const AUTO_START_ATTEMPTS = 3;
+const AUTO_START_GAVE_UP = "Auto-start: the courts changed while picking. Tap Start Next Match if a court is free.";
+
+// run(): only one Auto-start at a time on this screen. Two running at once
+// (e.g. two courts finished quickly) made each other's picks stale and showed
+// "changed on another device". A run asked for while one is busy happens
+// right after it, once, with fresh data.
 export function useAutoFillCourts(queueId: string) {
+  const mutation = useAutoFillMutation(queueId);
+  const running = useRef(false);
+  const runAgain = useRef(false);
+
+  const run = async () => {
+    if (running.current) {
+      runAgain.current = true;
+      return;
+    }
+    running.current = true;
+    try {
+      do {
+        runAgain.current = false;
+        // Errors are shown by the mutation's onError.
+        await mutation.mutateAsync().catch(() => undefined);
+      } while (runAgain.current);
+    } finally {
+      running.current = false;
+    }
+  };
+
+  return { run, isPending: mutation.isPending };
+}
+
+function useAutoFillMutation(queueId: string) {
   const queryClient = useQueryClient();
   const { showToast } = useToast();
 
