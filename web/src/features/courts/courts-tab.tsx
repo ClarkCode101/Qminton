@@ -50,20 +50,6 @@ interface Props {
 const viewActionClass =
   "inline-flex h-10 flex-1 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-200 cursor-pointer md:flex-none";
 
-function RateChip({ label, value, muted = false }: { label: string; value: string; muted?: boolean }) {
-  return (
-    <span
-      className={`inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-slate-700 sm:gap-2 sm:px-3 ${
-        muted ? "border-slate-200 bg-white shadow-sm" : "border-sky-100 bg-sky-50/70"
-      }`}
-    >
-      <span className={`text-[11px] font-semibold uppercase tracking-[0.06em] sm:tracking-[0.14em] ${muted ? "text-slate-500" : "text-sky-700"}`}>{label}</span>
-      <span className={`h-3.5 w-px ${muted ? "bg-slate-200" : "bg-sky-100"}`} aria-hidden="true" />
-      <span className="font-semibold text-slate-900">{value}</span>
-    </span>
-  );
-}
-
 const courtCountButtonClass =
   "inline-flex h-7 w-7 items-center justify-center rounded-full text-base font-black leading-none text-slate-700 transition-colors hover:bg-sky-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40";
 
@@ -183,13 +169,11 @@ export function CourtsTab({
                 <div className="flex flex-col gap-2.5 md:grid md:grid-cols-[minmax(0,1fr)_auto] md:items-end md:gap-4">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-sky-500">Live Courts</p>
-                    <div className="mt-1 flex flex-wrap items-end gap-x-3 gap-y-1.5">
-                      <h1 className="min-w-0 break-words text-xl font-black tracking-tight text-slate-900 sm:text-[1.55rem]">{queue.name}</h1>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[13px] sm:gap-2 sm:text-sm">
-                        <RateChip label="Shuttle/Game" value={formatCurrency(queue.game_rate)} />
-                        <RateChip label="Court Fee" value={formatCurrency(queue.court_fee)} muted />
-                      </div>
-                    </div>
+                    <h1 className="mt-1 min-w-0 break-words text-xl font-black tracking-tight text-slate-900 sm:text-[1.55rem]">{queue.name}</h1>
+                    {/* Rates as one quiet line: not needed while games run (owner, 2026-10-30). */}
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      Shuttle {formatCurrency(queue.game_rate)}/game · Court fee {formatCurrency(queue.court_fee)}
+                    </p>
                   </div>
 
                   <div className="flex w-full gap-2 md:w-auto md:justify-end">
@@ -259,12 +243,6 @@ export function CourtsTab({
                             +
                           </button>
                         </div>
-                      </div>
-                      <div className="inline-flex items-center gap-2 px-1 text-sm font-medium text-slate-600">
-                        <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                        <span>
-                          {activeCourts} of {courts.length} courts in use
-                        </span>
                       </div>
                       <button
                         type="button"
@@ -342,7 +320,12 @@ export function CourtsTab({
                     next to the courts was tried and looked worse with 4+ courts). */}
                 <div className="grid content-start gap-3 md:min-h-0 md:flex-1 md:overflow-y-auto md:pr-1">
                   <CourtsGrid courts={courts} onFinish={onFinishCourt} onRematch={onRematchCourt} />
-                  <UpNextSection matches={queuedMatches} mode={queue.game_mode} onViewAll={() => setOverlay("up-next")} />
+                  <UpNextSection
+                    matches={queuedMatches}
+                    mode={queue.game_mode}
+                    courtCount={courts.length}
+                    onViewAll={() => setOverlay("up-next")}
+                  />
                 </div>
               </div>
             </section>

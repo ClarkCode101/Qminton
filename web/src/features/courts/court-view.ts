@@ -32,3 +32,14 @@ export function formatElapsed(startedAt: string | null, now: number): string {
   if (hours === 0) return `${minutes}:${seconds}`;
   return `${hours}:${minutes.toString().padStart(2, "0")}:${seconds}`;
 }
+
+// The win buttons unlock this long after a game starts, so a stray tap can't
+// end a game that has only just begun ("No result" always works).
+export const RESULT_UNLOCK_MS = 60_000;
+
+// Court cards (and the Up Next cards under them) per row. With 1–2 courts the
+// cards get 2 wide columns instead of 3 narrow ones (owner, 2026-10-30).
+// Container queries: they follow the space the courts get, not the screen.
+export function courtGridColumns(courtCount: number): string {
+  return courtCount <= 2 ? "grid-cols-1 @lg:grid-cols-2" : "grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3";
+}

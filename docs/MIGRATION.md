@@ -495,6 +495,19 @@ No data was ever wrong (the version check refused the stale pick). Fix (frontend
   picking. Tap Start Next Match if a court is free." (not "another device"). Start Next Match is unchanged.
 - Tests: 3 new (quiet retry, the new message after 3, one run at a time; the last fails without the guard). 215.
 
+### 🧪 Courts tab tidy-up (owner's screenshot 2026-10-30; chose all 4; committed, owner pushes)
+1. Win buttons show the **names** with a small trophy icon ("Adrian + Ethan" / "Hughes + Sophia"; left button =
+   left team), up to 2 lines on phones; also in the Rematch "Who won this round?" step. Screen readers still hear
+   "Adrian + Ethan won (Team 1): finish Court 1".
+2. **Win buttons unlock after 1 minute** of play (faded + "Winner buttons unlock at 1:00"), so a stray tap can't end
+   a game that just started. "No result" and Rematch work right away. A device clock behind the server's doesn't lock.
+   `RESULT_UNLOCK_MS` in `court-view.ts`; `useElapsed` gives the elapsed ms.
+3. **1–2 courts: 2 wide columns** (was 3 with an empty third), taller court diagram (176px), bigger names and buttons;
+   Up Next uses the same columns (`courtGridColumns`). 3+ courts unchanged.
+4. Header: the Shuttle / Court fee chips → one gray line under the queue name; toolbar: "2 of 2 courts in use"
+   removed (the cards already say In Use).
+- Tests: 216 (1 new: locked for the first minute). Checked at 1850×900 (2 and 3 courts) and 390px.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

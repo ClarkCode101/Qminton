@@ -1,8 +1,22 @@
 import { useState } from "react";
 
-import type { CourtView } from "@/features/courts/court-view";
-import { useElapsedTime } from "@/features/courts/use-elapsed-time";
+import { courtGridColumns, RESULT_UNLOCK_MS, type CourtView } from "@/features/courts/court-view";
+import { useElapsed } from "@/features/courts/use-elapsed-time";
 import type { WinnerTeam } from "@/services/matches";
+
+function TrophyIcon({ className }: { className: string }) {
+  return (
+    <svg className={`shrink-0 ${className}`} viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M6 3h8v4a4 4 0 0 1-8 0V3Zm0 1H3.5v1.5A2.5 2.5 0 0 0 6 8m8-4h2.5v1.5A2.5 2.5 0 0 1 14 8M10 11v3m-3 3h6m-5-3h4"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 function CourtCard({
   court,
@@ -11,6 +25,7 @@ function CourtCard({
   readOnly,
   compact,
   dense,
+  roomy = false,
 }: {
   court: CourtView;
   onFinish?: (courtNo: number, winnerTeam: WinnerTeam) => void;
@@ -18,14 +33,22 @@ function CourtCard({
   readOnly: boolean;
   compact?: boolean;
   dense?: boolean;
+  // 1–2 courts: wider cards, so a taller court and bigger names.
+  roomy?: boolean;
 }) {
   const isAvailable = court.status === "available";
-  const elapsed = useElapsedTime(isAvailable ? null : court.startedAt);
+  const { label: elapsed, ms: elapsedMs } = useElapsed(isAvailable ? null : court.startedAt);
+  // A clock behind the server's gives a negative time: don't lock then.
+  const resultsLocked = elapsedMs !== null && elapsedMs >= 0 && elapsedMs < RESULT_UNLOCK_MS;
   const tightCompact = compact && dense;
   const courtName = `Court ${court.courtNo}`;
   const [askRematchWinner, setAskRematchWinner] = useState(false);
   const pad = tightCompact ? "px-2.5 py-1.5" : compact ? "px-3 py-2" : "px-4 py-3";
-  const winButtonSize = tightCompact ? "rounded-md px-2 py-1.5 text-xs" : "rounded-lg px-3 py-2 text-sm";
+  const winButtonSize = tightCompact
+    ? "rounded-md px-2 py-1.5 text-xs"
+    : roomy
+      ? "rounded-lg px-3 py-2.5 text-[15px]"
+      : "rounded-lg px-3 py-2 text-sm";
   const teamNames = (team: 1 | 2) => (team === 1 ? court.team1 : court.team2).map((player) => player.name).join(" + ");
 
   return (
@@ -64,7 +87,7 @@ function CourtCard({
         style={{
           background: isAvailable ? "#2d8a4e" : "#1a7a3a",
           aspectRatio: "13.4 / 6.1",
-          maxHeight: tightCompact ? "90px" : compact ? "112px" : "124px",
+          maxHeight: tightCompact ? "90px" : compact ? "112px" : roomy ? "176px" : "124px",
         }}
       >
         <div className="absolute inset-1 border-2 border-white/90">
@@ -100,7 +123,7 @@ function CourtCard({
                 {team.map((player) => (
                   <span
                     key={player.id}
-                    className={`${tightCompact ? "text-[13px]" : compact ? "text-sm" : "text-base"} max-w-full truncate font-black leading-tight text-white`}
+                    className={`${tightCompact ? "text-[13px]" : compact ? "text-sm" : roomy ? "text-lg" : "text-base"} max-w-full truncate font-black leading-tight text-white`}
                   >
                     {player.name}
                   </span>
@@ -146,20 +169,29 @@ function CourtCard({
             )}
           </div>
 
-          {/* Owner, 2026-10-30: one tap finishes the game AND records who won (win stats). */}
+          {/* Owner, 2026-10-30: one tap finishes the game AND records who won (win stats).
+              The buttons carry the names (left button = left team) and unlock after a minute. */}
           {!readOnly && onFinish && !askRematchWinner && (
-            <div className="grid grid-cols-2 gap-2">
-              {([1, 2] as const).map((team) => (
-                <button
-                  key={team}
-                  type="button"
-                  onClick={() => onFinish(court.courtNo, team)}
-                  aria-label={`${teamNames(team)} won (Team ${team}): finish ${courtName}`}
-                  className={`${winButtonSize} bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 cursor-pointer font-semibold text-white shadow-sm transition-colors`}
-                >
-                  Team {team} won
-                </button>
-              ))}
+            <div>
+              <div className="grid grid-cols-2 gap-2">
+                {([1, 2] as const).map((team) => (
+                  <button
+                    key={team}
+                    type="button"
+                    onClick={() => onFinish(court.courtNo, team)}
+                    disabled={resultsLocked}
+                    aria-label={`${teamNames(team)} won (Team ${team}): finish ${courtName}`}
+                    title={`${teamNames(team)} won`}
+                    className={`${winButtonSize} flex min-w-0 items-center justify-center gap-1.5 bg-emerald-500 font-semibold text-white shadow-sm transition-colors hover:bg-emerald-600 active:bg-emerald-700 cursor-pointer disabled:cursor-not-allowed disabled:bg-emerald-200 disabled:shadow-none`}
+                  >
+                    <TrophyIcon className={tightCompact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+                    <span className="line-clamp-2 min-w-0 break-words text-center leading-tight">{teamNames(team)}</span>
+                  </button>
+                ))}
+              </div>
+              {resultsLocked && (
+                <p className={`${tightCompact ? "text-[10px]" : "text-[11px]"} mt-1 text-center text-slate-500`}>Winner buttons unlock at 1:00</p>
+              )}
             </div>
           )}
 
@@ -177,9 +209,11 @@ function CourtCard({
                       onRematch(court.courtNo, team);
                     }}
                     aria-label={`${teamNames(team)} won (Team ${team}): rematch on ${courtName}`}
-                    className={`${winButtonSize} border border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 cursor-pointer`}
+                    title={`${teamNames(team)} won`}
+                    className={`${winButtonSize} flex min-w-0 items-center justify-center gap-1.5 border border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 cursor-pointer`}
                   >
-                    Team {team} won
+                    <TrophyIcon className={tightCompact ? "h-3.5 w-3.5" : "h-4 w-4"} />
+                    <span className="line-clamp-2 min-w-0 break-words text-center leading-tight">{teamNames(team)}</span>
                   </button>
                 ))}
               </div>
@@ -229,6 +263,8 @@ interface Props {
 // courts overlay and the empty home workspace (read-only). The public display
 // has its own TV-sized card (features/display/display-court.tsx).
 export function CourtsGrid({ courts, onFinish, onRematch, readOnly = false, compact = false, dense = false }: Props) {
+  // 1–2 courts: 2 wide columns and a taller court diagram (owner, 2026-10-30).
+  const roomy = !compact && courts.length <= 2;
   const cards = courts.map((court) => (
     <CourtCard
       key={court.courtNo}
@@ -238,6 +274,7 @@ export function CourtsGrid({ courts, onFinish, onRematch, readOnly = false, comp
       readOnly={readOnly}
       compact={compact}
       dense={dense}
+      roomy={roomy}
     />
   ));
 
@@ -249,10 +286,10 @@ export function CourtsGrid({ courts, onFinish, onRematch, readOnly = false, comp
 
   // Courts per row follow the space the courts actually get (container query),
   // not the screen: next to the players panel on an iPad in portrait there is
-  // room for 1, on a tablet in landscape 2, on a laptop 3.
+  // room for 1, on a tablet in landscape 2, on a laptop 3 (2 with 1–2 courts).
   return (
     <div className="@container">
-      <div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">{cards}</div>
+      <div className={`grid gap-3 ${courtGridColumns(courts.length)}`}>{cards}</div>
     </div>
   );
 }

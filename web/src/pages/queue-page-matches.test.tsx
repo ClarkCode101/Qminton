@@ -165,13 +165,15 @@ describe("starting and queueing matches", () => {
       queue_order: null,
       court_no: 2,
       match_no: 4,
-      started_at: new Date().toISOString(),
+      // Playing for 5 minutes: the winner buttons are unlocked.
+      started_at: new Date(Date.now() - 5 * 60_000).toISOString(),
     };
     vi.mocked(listActiveMatches).mockResolvedValue([running]);
     vi.mocked(finishGame).mockResolvedValue("Court is now available");
     renderApp(routes, "/queue/q1");
 
-    // One tap: finish + who won (owner, 2026-10-30).
+    // One tap: finish + who won (owner, 2026-10-30). The button shows the names.
+    expect(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" })).toHaveTextContent("Gus + Hal");
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" }));
     });
@@ -179,6 +181,19 @@ describe("starting and queueing matches", () => {
     expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1", 2);
     expect(await screen.findByText("Gus + Hal won")).toBeInTheDocument();
     expect(screen.getByText("Court is now available")).toBeInTheDocument();
+  });
+
+  it("keeps the winner buttons locked for the first minute of a game", async () => {
+    vi.mocked(listActiveMatches).mockResolvedValue([
+      { ...queuedMatch, id: "m1", status: "started", queue_order: null, court_no: 2, match_no: 4, started_at: new Date().toISOString() },
+    ]);
+    renderApp(routes, "/queue/q1");
+
+    expect(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Eve + Fay won (Team 1): finish Court 2" })).toBeDisabled();
+    expect(screen.getByText("Winner buttons unlock at 1:00")).toBeInTheDocument();
+    // "No result" still works right away.
+    expect(screen.getByRole("button", { name: "Finish Court 2 without a result" })).toBeEnabled();
   });
 
   it("can finish a game without a result", async () => {

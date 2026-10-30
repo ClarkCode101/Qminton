@@ -1,4 +1,5 @@
 import { OverlayPanel } from "@/components/overlay-panel";
+import { courtGridColumns } from "@/features/courts/court-view";
 import { formatTeamLabel, teamPlayers } from "@/features/matchmaking/match-view";
 import type { MatchWithPlayers } from "@/services/matches";
 import type { GameMode } from "@/services/queues";
@@ -25,10 +26,13 @@ function MatchLine({ match, mode }: { match: MatchWithPlayers; mode: GameMode })
 export function UpNextSection({
   matches,
   mode,
+  courtCount,
   onViewAll,
 }: {
   matches: MatchWithPlayers[];
   mode: GameMode;
+  // Same columns as the courts above (2 wide ones with 1–2 courts).
+  courtCount: number;
   onViewAll: () => void;
 }) {
   const visible = matches.slice(0, 3);
@@ -52,7 +56,7 @@ export function UpNextSection({
       </div>
 
       {/* Same columns as the courts grid (1 / 2 / 3 per row). */}
-      <div className="mt-2 grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
+      <div className={`mt-2 grid gap-3 ${courtGridColumns(courtCount)}`}>
         {visible.length === 0 ? (
           <p className="rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/40 px-4 py-4 text-center text-sm text-slate-500">
             No matches waiting.
