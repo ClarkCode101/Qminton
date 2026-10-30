@@ -20,10 +20,12 @@ function wholePesos() {
     .transform(Number);
 }
 
-// Adjustments and shared fees: + adds a charge, - is a refund or discount.
-export const signedAmountSchema = wholePesos()
+// Charges, refunds and shared fees. The amount is always typed as a positive
+// number; the Charge / Refund switch decides the sign that is saved.
+export const adjustmentAmountSchema = wholePesos()
+  .refine((value) => value >= 0, "No minus sign needed: pick Refund instead")
   .refine((value) => value !== 0, NOT_FILLED)
-  .refine((value) => Math.abs(value) <= MAX_BILLING_PESOS, "Amount must be 100,000 or less");
+  .refine((value) => value <= MAX_BILLING_PESOS, "Amount must be 100,000 or less");
 
 export function partialPaymentSchema(outstandingBalance: number) {
   return wholePesos()

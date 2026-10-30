@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isValid, partialPaymentSchema, signedAmountSchema, fieldError } from "@/features/billing/billing-form-schema";
+import { isValid, partialPaymentSchema, adjustmentAmountSchema, fieldError } from "@/features/billing/billing-form-schema";
 import {
   buildBillingCsv,
   buildBillingSummaryText,
@@ -187,12 +187,13 @@ describe("searchLedger", () => {
 });
 
 describe("billing amounts", () => {
-  it("accepts whole pesos, + or -, not zero", () => {
-    expect(isValid(signedAmountSchema, "-20")).toBe(true);
-    expect(isValid(signedAmountSchema, "0")).toBe(false);
-    expect(fieldError(signedAmountSchema, "0")).toBeNull();
-    expect(fieldError(signedAmountSchema, "12.5")).toBe("Use whole pesos only (no centavos)");
-    expect(fieldError(signedAmountSchema, "100001")).toBe("Amount must be 100,000 or less");
+  it("accepts positive whole pesos for charges and refunds, not zero", () => {
+    expect(isValid(adjustmentAmountSchema, "20")).toBe(true);
+    expect(isValid(adjustmentAmountSchema, "0")).toBe(false);
+    expect(fieldError(adjustmentAmountSchema, "0")).toBeNull();
+    expect(fieldError(adjustmentAmountSchema, "-20")).toBe("No minus sign needed: pick Refund instead");
+    expect(fieldError(adjustmentAmountSchema, "12.5")).toBe("Use whole pesos only (no centavos)");
+    expect(fieldError(adjustmentAmountSchema, "100001")).toBe("Amount must be 100,000 or less");
   });
 
   it("limits a partial payment to the balance", () => {

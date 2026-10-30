@@ -59,7 +59,7 @@ describe("queue page loading and live updates", () => {
     expect(listBillingPlayers).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Billing" }));
-    expect(await screen.findByText("Billing workspace")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Billing" })).toBeInTheDocument();
     expect(listLedger).toHaveBeenCalledTimes(1);
     expect(listBillingPlayers).toHaveBeenCalledTimes(1);
 

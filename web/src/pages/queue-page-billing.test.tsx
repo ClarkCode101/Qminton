@@ -102,7 +102,7 @@ const routes = [{ path: "/queue/:queueId", element: <QueuePage /> }];
 async function openBilling() {
   renderApp(routes, "/queue/q1");
   fireEvent.click(await screen.findByRole("button", { name: "Billing" }));
-  await screen.findByText("Billing workspace");
+  await screen.findByRole("heading", { name: "Billing" });
 }
 
 describe("Billing tab", () => {
@@ -116,17 +116,17 @@ describe("Billing tab", () => {
     }
   });
 
-  it("shows the summary cards and keeps a removed player's debt (old bug #2)", async () => {
+  it("shows the totals and keeps a removed player's debt (old bug #2)", async () => {
     await openBilling();
 
-    expect(screen.getByText("Open Balance").nextElementSibling).toHaveTextContent("₱200");
+    expect(screen.getByText("To collect").nextElementSibling).toHaveTextContent("₱200");
     expect(screen.getByText("Collected").nextElementSibling).toHaveTextContent("₱100");
-    expect(screen.getByText("Players Due").nextElementSibling).toHaveTextContent("2");
+    expect(screen.getByText("Total billed").nextElementSibling).toHaveTextContent("₱300");
 
-    const unpaid = screen.getByRole("rowgroup", { name: "Unpaid" });
+    const unpaid = screen.getByRole("region", { name: "Unpaid" });
     expect(within(unpaid).getByText("Gone")).toBeInTheDocument();
     expect(within(unpaid).getByText("Removed")).toBeInTheDocument();
-    expect(within(screen.getByRole("rowgroup", { name: "Paid / cleared" })).getByText("Ben")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Paid" })).getByText("Ben")).toBeInTheDocument();
   });
 
   it("marks a player paid with method and reference", async () => {
@@ -162,6 +162,7 @@ describe("Billing tab", () => {
   it("records a partial payment and refuses more than the balance", async () => {
     await openBilling();
 
+    fireEvent.click(screen.getByRole("button", { name: "Show billing details for Ana" }));
     fireEvent.click(screen.getByRole("button", { name: "Partial payment for Ana" }));
     const dialog = screen.getByRole("dialog", { name: "Partial payment" });
     const amount = within(dialog).getByLabelText(/Partial payment amount/);
@@ -188,6 +189,7 @@ describe("Billing tab", () => {
   it("undoes the latest payment after confirming", async () => {
     await openBilling();
 
+    fireEvent.click(screen.getByRole("button", { name: "Show billing details for Ben" }));
     fireEvent.click(screen.getByRole("button", { name: "Undo Ben's last payment" }));
     const dialog = screen.getByRole("dialog", { name: "Undo payment" });
     expect(within(dialog).getByText("Restore Ben's unpaid balance for ₱100?")).toBeInTheDocument();
@@ -202,8 +204,11 @@ describe("Billing tab", () => {
   it("marks several players paid at once", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Select visible" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mark selected paid" }));
+    // The bulk bar only shows its buttons once someone is ticked.
+    expect(screen.queryByRole("button", { name: /^Mark d+ paid$/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all unpaid" }));
+    expect(screen.getByText(/2 selected/)).toHaveTextContent("2 selected · ₱200");
+    fireEvent.click(screen.getByRole("button", { name: "Mark 2 paid" }));
     const dialog = screen.getByRole("dialog", { name: "Confirm bulk payment" });
     expect(within(dialog).getByText("Mark 2 selected players as paid for ₱200?")).toBeInTheDocument();
     await act(async () => {
@@ -214,32 +219,66 @@ describe("Billing tab", () => {
     expect(await screen.findByText("Marked 2 players as paid")).toBeInTheDocument();
   });
 
-  it("saves a one-player adjustment and a shared fee from Advanced tools", async () => {
+  it("refunds one player with the Charge / Refund switch (no minus sign)", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Advanced tools/ }));
-    const dialog = screen.getByRole("dialog", { name: "Advanced billing tools" });
+    fireEvent.click(screen.getByRole("button", { name: "Billing tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Charge or refund" }));
+    const dialog = screen.getByRole("dialog", { name: "Charge or refund" });
 
-    const save = within(dialog).getByRole("button", { name: "Save adjustment" });
-    fireEvent.change(within(dialog).getByLabelText("Adjustment amount"), { target: { value: "-20" } });
-    expect(save).toBeDisabled();
-    fireEvent.change(within(dialog).getByLabelText("Adjustment note"), { target: { value: "Refund" } });
+    // Nobody is picked at first; the button says what is missing.
+    expect(within(dialog).getByRole("button", { name: "Choose a player" })).toBeDisabled();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Player: none" }));
+    fireEvent.click(within(dialog).getByRole("option", { name: /Ana/ }));
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Refund" }));
+    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "-20" } });
+    expect(within(dialog).getByText("No minus sign needed: pick Refund instead")).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "20" } });
+    expect(within(dialog).getByRole("button", { name: "Add a reason" })).toBeDisabled();
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Left early" } });
+    expect(within(dialog).getByText("₱80")).toBeInTheDocument();
+
     await act(async () => {
-      fireEvent.click(save);
+      fireEvent.click(within(dialog).getByRole("button", { name: "Refund ₱20 to Ana" }));
     });
-    expect(addAdjustment).toHaveBeenCalledWith("q1", { playerId: 1, amount: -20, note: "Refund" });
-    expect(await screen.findByText("Billing adjustment saved")).toBeInTheDocument();
+    expect(addAdjustment).toHaveBeenCalledWith("q1", { playerId: 1, amount: -20, note: "Left early" });
+    expect(await screen.findByText("Refund saved")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Charge or refund" })).not.toBeInTheDocument();
+  });
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Split fee" }));
-    fireEvent.change(within(dialog).getByLabelText("Shared fee amount"), { target: { value: "101" } });
-    fireEvent.change(within(dialog).getByLabelText("Shared fee note"), { target: { value: "Shuttle tube" } });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Select visible" }));
+  it("opens Charge or refund from a player's row with that player picked", async () => {
+    await openBilling();
+
+    fireEvent.click(screen.getByRole("button", { name: "Show billing details for Ben" }));
+    fireEvent.click(screen.getByRole("button", { name: "Charge or refund Ben" }));
+    const dialog = screen.getByRole("dialog", { name: "Charge or refund" });
+    fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "35" } });
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Drinks" } });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Charge Ben ₱35" }));
+    });
+    expect(addAdjustment).toHaveBeenCalledWith("q1", { playerId: 2, amount: 35, note: "Drinks" });
+    expect(await screen.findByText("Charge saved")).toBeInTheDocument();
+  });
+
+  it("splits a fee among the picked players", async () => {
+    await openBilling();
+
+    fireEvent.click(screen.getByRole("button", { name: "Billing tools" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Split a fee" }));
+    const dialog = screen.getByRole("dialog", { name: "Split a fee" });
+
+    fireEvent.change(within(dialog).getByLabelText("Total amount"), { target: { value: "101" } });
+    fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Shuttle tube" } });
+    expect(within(dialog).getByRole("button", { name: "Pick players" })).toBeDisabled();
+    // Removed players can't be picked for a shared fee.
+    expect(within(dialog).queryByText("Gone")).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Select all" }));
     expect(within(dialog).getByText("1 x ₱51 • 1 x ₱50")).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Save shared fee" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Split ₱101 among 2 players" }));
     });
-    // Removed players can't be picked for a shared fee.
     expect(addSharedFee).toHaveBeenCalledWith("q1", { playerIds: [1, 2], totalAmount: 101, note: "Shuttle tube" });
     expect(await screen.findByText("Shared fee saved for 2 players")).toBeInTheDocument();
   });
@@ -247,7 +286,7 @@ describe("Billing tab", () => {
   it("searches the payment activity", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: /Tools/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Billing tools" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Payment activity/ }));
     const dialog = screen.getByRole("dialog", { name: "Payment activity" });
     expect(within(dialog).getByText("4 records")).toBeInTheDocument();

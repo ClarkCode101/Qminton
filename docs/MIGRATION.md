@@ -412,6 +412,37 @@ right) **without animation**, so both were thrown away and the screen stays as c
   back).
   Checked at 1280×800 and 390px. Tests: 197.
 
+### 🧪 Billing tab redesign (owner, 2026-10-30: "nakaka-overwhelm"; chose "compact list" + breakdown only on tap; committed, owner pushes)
+Frontend only, no SQL; same rules and dialogs.
+- Header = one line: "Billing" + **To collect / Collected / Total billed** + a "⋯" menu (`MoreMenu` "Billing tools":
+  Payment activity, Billing setup, Advanced tools). Gone: the 3 summary cards and their helper lines, "Total
+  billed" pill, the intro sentence, the "Tools 3" button with descriptions, "Per-player billing · Showing X of Y".
+- Toolbar: filter chips, then search + sort on one line (sort labels without "Sort:").
+- `billing-roster-table.tsx` → `billing-roster-list.tsx`: one line per player (☐, name, "5 games · Paid ₱120 of
+  ₱220", balance, **Mark paid**; settled rows show "✓ Paid" and no ₱0). Tap the row (˅) for the breakdown (court fee
+  / shuttle / extras / total / paid), status · skill · last payment, and **Partial payment** / **Undo last
+  payment (₱N)**. Section headings "UNPAID · 14" without helper sentences; "Removed" badge kept (bug #2).
+  No more 1152px minimum width (no sideways scroll on an iPad); panel max width 5xl.
+- Bulk: a thin "☐ Select all unpaid" line; once someone is ticked it turns green: "2 selected · ₱680 [✕]
+  [Mark 2 paid]" (was a bar with 3 chips and 3 buttons all the time).
+- ~10 players visible at 1280×800 (was 4–5). Checked at 1280×800 and 390px (temporary preview, deleted). Tests: 198.
+- **Advanced tools → two dialogs** (owner: hard to use; chose "two menu items" + a row shortcut). The ⋯ menu =
+  **Charge or refund**, **Split a fee**, Payment activity, Billing setup. `billing-tools.tsx` = `AdjustmentDialog` +
+  `SplitFeeDialog` (no badge / explanations; `BillingModal` description is optional now).
+  - **Charge | Refund switch**; the amount is typed positive with a ₱ sign (`adjustmentAmountSchema`; a minus sign →
+    "No minus sign needed: pick Refund instead"); the switch decides the sign sent to `add_adjustment` /
+    `add_shared_fee` (same RPCs). Labels "Player / Amount / Reason" (placeholders per kind).
+  - **Nobody pre-picked** (the old dialog picked the first player). Picker rows show "Owes ₱250" / "Paid" / "Credit".
+    Preview "Ben's balance: ₱250 → ₱230".
+  - The main button says what's missing ("Choose a player", "Enter an amount", "Add a reason", "Pick players") and
+    then what it saves ("Charge Ben ₱35", "Refund ₱20 to Ben" in amber, "Split ₱101 among 2 players").
+  - Split: Total amount + Reason side by side, players as checkbox tiles (2 per row), "Select all · Clear", search
+    only with 10+ players, preview "Each pays ₱25" (or "1 x ₱51 • 1 x ₱50" + where the extra pesos go).
+  - Behavior changes: the dialogs **close after saving** (the old one stayed open and cleared); toast "Charge saved" /
+    "Refund saved" (was "Billing adjustment saved").
+  - Expanded player row: **"Charge or refund"** button opens the dialog with that player picked.
+  - Tests: 200. Checked at 1280×800 and 390px (temporary preview, deleted).
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

@@ -77,9 +77,9 @@ export function useBillingActions(queueId: string) {
 
   const adjust = useMutation({
     mutationFn: (input: Parameters<typeof addAdjustment>[1]) => addAdjustment(queueId, input),
-    onSuccess: () => {
+    onSuccess: (_result, input) => {
       refresh();
-      showToast("Billing adjustment saved", "success");
+      showToast(input.amount > 0 ? "Charge saved" : "Refund saved", "success");
     },
     onError: onError("Failed to save billing adjustment"),
   });

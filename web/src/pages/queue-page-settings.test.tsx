@@ -82,7 +82,7 @@ describe("queue settings", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click(await screen.findByRole("button", { name: "Billing" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Tools/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Billing tools" }));
     fireEvent.click(screen.getByRole("menuitem", { name: /Billing setup/ }));
     const dialog = screen.getByRole("dialog", { name: "Billing setup" });
     const courtFee = within(dialog).getByLabelText("Court Fee per Player (₱)");

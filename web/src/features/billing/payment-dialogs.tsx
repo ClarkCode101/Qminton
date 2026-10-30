@@ -25,7 +25,8 @@ const confirmButtonClass = {
     "inline-flex rounded-full border border-amber-500 bg-amber-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-amber-600 disabled:cursor-not-allowed disabled:border-amber-300 disabled:bg-amber-300 cursor-pointer",
 };
 
-function DialogButtons({
+// Cancel + the main button; also used by the charge / refund and split fee dialogs.
+export function DialogButtons({
   busy,
   disabled = false,
   tone,

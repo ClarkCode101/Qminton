@@ -3,7 +3,7 @@ import { useEffect, useId, type ReactNode } from "react";
 import { CloseButton } from "@/components/close-button";
 interface Props {
   title: string;
-  description: string;
+  description?: string;
   badge?: string;
   onClose: () => void;
   children: ReactNode;
@@ -54,7 +54,7 @@ export function BillingModal({
                 </span>
               )}
             </div>
-            <p className="mt-1 text-sm text-slate-500">{description}</p>
+            {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
           </div>
           <CloseButton label={`Close ${title}`} onClick={onClose} />
         </div>
