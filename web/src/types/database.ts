@@ -175,6 +175,7 @@ export type Database = {
           resume_existing: boolean
           started_at: string | null
           status: Database["public"]["Enums"]["match_status"]
+          winner_team: number | null
         }
         Insert: {
           balance_text?: string
@@ -191,6 +192,7 @@ export type Database = {
           resume_existing?: boolean
           started_at?: string | null
           status: Database["public"]["Enums"]["match_status"]
+          winner_team?: number | null
         }
         Update: {
           balance_text?: string
@@ -207,6 +209,7 @@ export type Database = {
           resume_existing?: boolean
           started_at?: string | null
           status?: Database["public"]["Enums"]["match_status"]
+          winner_team?: number | null
         }
         Relationships: [
           {
@@ -743,7 +746,12 @@ export type Database = {
       }
       delete_queue: { Args: { p_queue_id: string }; Returns: undefined }
       finish_game: {
-        Args: { p_court_no: number; p_match_id?: string; p_queue_id: string }
+        Args: {
+          p_court_no: number
+          p_match_id?: string
+          p_queue_id: string
+          p_winner_team?: number
+        }
         Returns: Json
       }
       get_check_in: { Args: { p_token: string }; Returns: Json }
@@ -811,7 +819,12 @@ export type Database = {
         }
       }
       rematch_court: {
-        Args: { p_court_no: number; p_match_id: string; p_queue_id: string }
+        Args: {
+          p_court_no: number
+          p_match_id: string
+          p_queue_id: string
+          p_winner_team?: number
+        }
         Returns: Json
       }
       remove_player: {
@@ -858,6 +871,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      set_match_winner: {
+        Args: { p_match_id: string; p_queue_id: string; p_winner_team: number }
+        Returns: undefined
       }
       set_player_paused: {
         Args: { p_paused: boolean; p_player_id: number; p_queue_id: string }

@@ -92,10 +92,24 @@ export async function createMatch(input: {
   return { status: result.status, courtNo: result.court_no, matchNo: result.match_no, queueLength: result.queue_length };
 }
 
+// Who won a finished match: team 1 or 2, null = no result recorded.
+export type WinnerTeam = 1 | 2 | null;
+
 // Rematch (owner, 2026-10-22): the same teams again on the same court, right
 // away (no rest, Up Next untouched). p_match_id guards against a double tap.
-export async function rematchCourt(queueId: string, courtNo: number, matchId: string): Promise<{ courtNo: number; matchNo: number }> {
-  const { data, error } = await supabase.rpc("rematch_court", { p_queue_id: queueId, p_court_no: courtNo, p_match_id: matchId });
+// winnerTeam = who won the round that just ended (optional).
+export async function rematchCourt(
+  queueId: string,
+  courtNo: number,
+  matchId: string,
+  winnerTeam: WinnerTeam = null,
+): Promise<{ courtNo: number; matchNo: number }> {
+  const { data, error } = await supabase.rpc("rematch_court", {
+    p_queue_id: queueId,
+    p_court_no: courtNo,
+    p_match_id: matchId,
+    ...(winnerTeam ? { p_winner_team: winnerTeam } : {}),
+  });
   if (error) throw error;
   const result = data as { court_no: number; match_no: number };
   return { courtNo: result.court_no, matchNo: result.match_no };
@@ -108,11 +122,40 @@ export async function cancelQueuedMatch(queueId: string, matchId: string): Promi
 
 // "Finish Game". matchId = the match the organizer saw on that court, so a
 // double tap can't finish the next match that just started there.
+// winnerTeam: the "Team 1 won" / "Team 2 won" buttons (null = finish without result).
 // Returns the old API's message, e.g. "Court is now available".
-export async function finishGame(queueId: string, courtNo: number, matchId: string): Promise<string> {
-  const { data, error } = await supabase.rpc("finish_game", { p_queue_id: queueId, p_court_no: courtNo, p_match_id: matchId });
+export async function finishGame(queueId: string, courtNo: number, matchId: string, winnerTeam: WinnerTeam = null): Promise<string> {
+  const { data, error } = await supabase.rpc("finish_game", {
+    p_queue_id: queueId,
+    p_court_no: courtNo,
+    p_match_id: matchId,
+    ...(winnerTeam ? { p_winner_team: winnerTeam } : {}),
+  });
   if (error) throw error;
   return (data as { message: string }).message;
+}
+
+// Match Log: fix or clear the winner of a finished match.
+export async function setMatchWinner(queueId: string, matchId: string, winnerTeam: WinnerTeam): Promise<void> {
+  const { error } = await supabase.rpc("set_match_winner", {
+    p_queue_id: queueId,
+    p_match_id: matchId,
+    // The generated type has no null here, but the function takes null (= clear).
+    p_winner_team: winnerTeam as number,
+  });
+  if (error) throw error;
+}
+
+// Leaderboard: every finished match that has a winner, with its players.
+export async function listMatchResults(queueId: string): Promise<MatchWithPlayers[]> {
+  const { data, error } = await supabase
+    .from("matches")
+    .select("*, match_players(*)")
+    .eq("queue_id", queueId)
+    .eq("status", "completed")
+    .not("winner_team", "is", null);
+  if (error) throw error;
+  return data as MatchWithPlayers[];
 }
 
 // Clears courts, Up Next and the anti-repeat memory; match history is kept.

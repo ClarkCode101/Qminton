@@ -13,7 +13,7 @@ import { CourtsTab } from "@/features/courts/courts-tab";
 import { readAutoStart, writeAutoStart } from "@/features/matchmaking/auto-start-setting";
 import type { CustomTeams } from "@/features/matchmaking/custom-match";
 import { CustomMatchDialog } from "@/features/matchmaking/custom-match-dialog";
-import { teamPlayers } from "@/features/matchmaking/match-view";
+import { formatTeamLabel, teamPlayers } from "@/features/matchmaking/match-view";
 import { ResetMatchmakingDialog } from "@/features/matchmaking/reset-matchmaking-dialog";
 import {
   useActiveMatches,
@@ -24,6 +24,7 @@ import {
   useMatchHistory,
   useRematchCourt,
   useResetMatchmaking,
+  useSetMatchWinner,
   useStartNextMatch,
 } from "@/features/matchmaking/use-matchmaking";
 import { AddPlayerModal } from "@/features/players/add-player-modal";
@@ -34,7 +35,7 @@ import { PlannedSession } from "@/features/signups/planned-session";
 import { useQueueLiveUpdates } from "@/hooks/use-queue-live-updates";
 import { useToast } from "@/hooks/use-toast";
 import { toUserMessage } from "@/services/errors";
-import type { MatchWithPlayers } from "@/services/matches";
+import type { MatchWithPlayers, WinnerTeam } from "@/services/matches";
 import type { Player } from "@/services/players";
 import type { Queue } from "@/services/queues";
 
@@ -57,6 +58,7 @@ export function QueuePage() {
   const autoFill = useAutoFillCourts(queueId);
   const customMatch = useCustomMatch(queueId);
   const rematch = useRematchCourt(queueId);
+  const setWinner = useSetMatchWinner(queueId);
   // Open Custom match dialog; initialTeams = "Play again" from the Match Log.
   const [customDialog, setCustomDialog] = useState<{ initialTeams?: CustomTeams } | null>(null);
   // Auto-start switch: remembered on this device for this queue. The value just
@@ -125,11 +127,13 @@ export function QueuePage() {
   const matches = matchesQuery.data ?? [];
 
   // Finish the match the organizer sees on that court (its id guards against double taps).
-  const finishCourt = (courtNo: number) => {
+  // winnerTeam: "Team 1 won" / "Team 2 won" on the card (win stats), null = "No result".
+  const finishCourt = (courtNo: number, winnerTeam: WinnerTeam) => {
     const match = matches.find((item) => item.status === "started" && item.court_no === courtNo);
     if (!match || finishGame.isPending) return;
+    const winnerLabel = winnerTeam ? formatTeamLabel(teamPlayers(match, winnerTeam), queue.game_mode) : undefined;
     finishGame.mutate(
-      { courtNo, matchId: match.id },
+      { courtNo, matchId: match.id, winnerTeam, winnerLabel },
       {
         // Auto-start: fill any free court with a new match and keep 1 match
         // ready in Up Next (a waiting Up Next match takes the court first).
@@ -148,10 +152,11 @@ export function QueuePage() {
   // Rematch (owner, 2026-10-22: "round 2", "sila na agad"): the same teams play
   // again on the same court right away, no rest; Up Next waits (database
   // rematch_court). The court stays busy, so Auto-start has nothing to fill.
-  const rematchCourt = (courtNo: number) => {
+  // winnerTeam = who won the round that just ended.
+  const rematchCourt = (courtNo: number, winnerTeam: WinnerTeam) => {
     const match = matches.find((item) => item.status === "started" && item.court_no === courtNo);
     if (!match || rematch.isPending || finishGame.isPending) return;
-    rematch.mutate({ courtNo, matchId: match.id });
+    rematch.mutate({ courtNo, matchId: match.id, winnerTeam });
   };
 
   const createCustomMatch = (teams: CustomTeams) => {
@@ -302,6 +307,7 @@ export function QueuePage() {
           onRematchCourt={rematchCourt}
           onPlayAgain={(match) => setCustomDialog({ initialTeams: teamsOf(match) })}
           onFinishCourt={finishCourt}
+          onSetMatchWinner={(match, winnerTeam) => setWinner.mutate({ matchId: match.id, winnerTeam })}
           onShowResetMatchmaking={() => setShowResetDialog(true)}
           onRenameQueue={() => setShowRename(true)}
           onCancelQueuedMatch={setMatchToCancel}

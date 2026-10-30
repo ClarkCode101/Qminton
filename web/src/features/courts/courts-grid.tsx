@@ -1,5 +1,8 @@
+import { useState } from "react";
+
 import type { CourtView } from "@/features/courts/court-view";
 import { useElapsedTime } from "@/features/courts/use-elapsed-time";
+import type { WinnerTeam } from "@/services/matches";
 
 function CourtCard({
   court,
@@ -10,8 +13,8 @@ function CourtCard({
   dense,
 }: {
   court: CourtView;
-  onFinish?: (courtNo: number) => void;
-  onRematch?: (courtNo: number) => void;
+  onFinish?: (courtNo: number, winnerTeam: WinnerTeam) => void;
+  onRematch?: (courtNo: number, winnerTeam: WinnerTeam) => void;
   readOnly: boolean;
   compact?: boolean;
   dense?: boolean;
@@ -20,6 +23,10 @@ function CourtCard({
   const elapsed = useElapsedTime(isAvailable ? null : court.startedAt);
   const tightCompact = compact && dense;
   const courtName = `Court ${court.courtNo}`;
+  const [askRematchWinner, setAskRematchWinner] = useState(false);
+  const pad = tightCompact ? "px-2.5 py-1.5" : compact ? "px-3 py-2" : "px-4 py-3";
+  const winButtonSize = tightCompact ? "rounded-md px-2 py-1.5 text-xs" : "rounded-lg px-3 py-2 text-sm";
+  const teamNames = (team: 1 | 2) => (team === 1 ? court.team1 : court.team2).map((player) => player.name).join(" + ");
 
   return (
     <div
@@ -106,33 +113,95 @@ function CourtCard({
 
       {/* Card footer */}
       {!isAvailable ? (
-        <div className={`${tightCompact ? "px-2.5 py-1.5" : compact ? "px-3 py-2" : "px-4 py-3"} flex items-center justify-between gap-3 border-t border-amber-100 bg-white`}>
-          <div className="flex flex-col">
-            <span className={`${tightCompact ? "text-[10px]" : "text-[11px]"} mb-0.5 leading-none text-slate-500`}>Playing for</span>
-            <span className={`${tightCompact ? "text-[13px]" : compact ? "text-sm" : "text-base"} font-bold text-amber-600 tabular-nums leading-none`}>
-              {elapsed || "—"}
-            </span>
-          </div>
-          {!readOnly && onFinish && (
-            <div className="flex items-center gap-2">
-              {/* Owner, 2026-10-22: same four again ("round 2") = finish + the same teams. */}
-              {onRematch && (
+        <div className={`${pad} space-y-2 border-t border-amber-100 bg-white`}>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col">
+              <span className={`${tightCompact ? "text-[10px]" : "text-[11px]"} mb-0.5 leading-none text-slate-500`}>Playing for</span>
+              <span className={`${tightCompact ? "text-[13px]" : compact ? "text-sm" : "text-base"} font-bold text-amber-600 tabular-nums leading-none`}>
+                {elapsed || "—"}
+              </span>
+            </div>
+            {!readOnly && onFinish && !askRematchWinner && (
+              <div className={`flex items-center gap-1 ${tightCompact ? "text-[11px]" : "text-xs"} font-semibold`}>
                 <button
                   type="button"
-                  onClick={() => onRematch(court.courtNo)}
-                  aria-label={`Rematch on ${courtName}: finish and play the same teams again`}
-                  className={`${tightCompact ? "rounded-md px-2.5 py-1.5 text-xs" : "rounded-lg px-3 py-2 text-sm"} border border-emerald-200 bg-white font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 cursor-pointer`}
+                  onClick={() => onFinish(court.courtNo, null)}
+                  aria-label={`Finish ${courtName} without a result`}
+                  className="rounded-md px-2 py-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
                 >
-                  Rematch
+                  No result
                 </button>
-              )}
-              <button
-                type="button"
-                onClick={() => onFinish(court.courtNo)}
-                className={`${tightCompact ? "rounded-md px-3 py-1.5 text-xs" : "rounded-lg px-4 py-2 text-sm"} bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 cursor-pointer font-semibold text-white shadow-sm transition-colors`}
-              >
-                Finish Game
-              </button>
+                {/* Owner, 2026-10-22: same four again ("round 2") = finish + the same teams. */}
+                {onRematch && (
+                  <button
+                    type="button"
+                    onClick={() => setAskRematchWinner(true)}
+                    aria-label={`Rematch on ${courtName}: finish and play the same teams again`}
+                    className="rounded-md border border-emerald-200 px-2 py-1.5 text-emerald-700 transition-colors hover:bg-emerald-50 cursor-pointer"
+                  >
+                    Rematch
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Owner, 2026-10-30: one tap finishes the game AND records who won (win stats). */}
+          {!readOnly && onFinish && !askRematchWinner && (
+            <div className="grid grid-cols-2 gap-2">
+              {([1, 2] as const).map((team) => (
+                <button
+                  key={team}
+                  type="button"
+                  onClick={() => onFinish(court.courtNo, team)}
+                  aria-label={`${teamNames(team)} won (Team ${team}): finish ${courtName}`}
+                  className={`${winButtonSize} bg-emerald-500 hover:bg-emerald-600 active:bg-emerald-700 cursor-pointer font-semibold text-white shadow-sm transition-colors`}
+                >
+                  Team {team} won
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* Rematch: who won the round that just ended? */}
+          {!readOnly && onRematch && askRematchWinner && (
+            <div>
+              <p className={`${tightCompact ? "text-[11px]" : "text-xs"} mb-1.5 font-semibold text-slate-600`}>Who won this round?</p>
+              <div className="grid grid-cols-2 gap-2">
+                {([1, 2] as const).map((team) => (
+                  <button
+                    key={team}
+                    type="button"
+                    onClick={() => {
+                      setAskRematchWinner(false);
+                      onRematch(court.courtNo, team);
+                    }}
+                    aria-label={`${teamNames(team)} won (Team ${team}): rematch on ${courtName}`}
+                    className={`${winButtonSize} border border-emerald-300 bg-emerald-50 font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 cursor-pointer`}
+                  >
+                    Team {team} won
+                  </button>
+                ))}
+              </div>
+              <div className={`mt-1 flex justify-between ${tightCompact ? "text-[11px]" : "text-xs"} font-semibold`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAskRematchWinner(false);
+                    onRematch(court.courtNo, null);
+                  }}
+                  className="rounded-md px-2 py-1.5 text-emerald-700 transition-colors hover:bg-emerald-50 cursor-pointer"
+                >
+                  Rematch, no result
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAskRematchWinner(false)}
+                  className="rounded-md px-2 py-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -147,15 +216,16 @@ function CourtCard({
 
 interface Props {
   courts: CourtView[];
-  onFinish?: (courtNo: number) => void;
-  // Finish and start the same teams again (shown next to Finish Game).
-  onRematch?: (courtNo: number) => void;
+  // "Team 1 won" / "Team 2 won" (winner) or "No result" (null).
+  onFinish?: (courtNo: number, winnerTeam: WinnerTeam) => void;
+  // Finish (with who won that round) and start the same teams again.
+  onRematch?: (courtNo: number, winnerTeam: WinnerTeam) => void;
   readOnly?: boolean;
   compact?: boolean;
   dense?: boolean;
 }
 
-// Ported from the old CourtsGrid: the Courts tab (with Finish Game), the
+// Ported from the old CourtsGrid: the Courts tab (with the win buttons), the
 // courts overlay and the empty home workspace (read-only). The public display
 // has its own TV-sized card (features/display/display-court.tsx).
 export function CourtsGrid({ courts, onFinish, onRematch, readOnly = false, compact = false, dense = false }: Props) {

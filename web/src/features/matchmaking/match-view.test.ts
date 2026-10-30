@@ -46,6 +46,7 @@ function makeMatch(id: string, overrides: Partial<MatchWithPlayers>, names: [str
     created_at: "2026-10-22T00:00:00Z",
     started_at: null,
     completed_at: null,
+    winner_team: null,
     match_players: names.map((name, index) => ({
       match_id: id,
       queue_id: "q1",

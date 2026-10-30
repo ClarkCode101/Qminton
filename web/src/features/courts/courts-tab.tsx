@@ -4,12 +4,13 @@ import { CloseButton } from "@/components/close-button";
 import { MoreMenu } from "@/components/more-menu";
 import { OverlayPanel } from "@/components/overlay-panel";
 import { CourtsGrid } from "@/features/courts/courts-grid";
+import { LeaderboardPanel } from "@/features/matchmaking/leaderboard-panel";
 import { MatchLogList } from "@/features/matchmaking/match-log";
 import { buildCourtViews, getMatchActionState, getQueuedMatches } from "@/features/matchmaking/match-view";
 import { UpNextOverlay, UpNextSection } from "@/features/matchmaking/up-next";
 import { PlayerListPanel } from "@/features/players/player-list-panel";
 import { formatCurrency } from "@/lib/format";
-import type { MatchWithPlayers } from "@/services/matches";
+import type { MatchWithPlayers, WinnerTeam } from "@/services/matches";
 import type { Player } from "@/services/players";
 import type { Queue } from "@/services/queues";
 
@@ -29,9 +30,11 @@ interface Props {
   onStartMatch: () => void;
   // Custom match / rematch (owner, 2026-10-22).
   onCustomMatch: () => void;
-  onRematchCourt: (courtNo: number) => void;
+  onRematchCourt: (courtNo: number, winnerTeam: WinnerTeam) => void;
   onPlayAgain: (match: MatchWithPlayers) => void;
-  onFinishCourt: (courtNo: number) => void;
+  // "Team 1 won" / "Team 2 won" / "No result" (win stats, owner 2026-10-30).
+  onFinishCourt: (courtNo: number, winnerTeam: WinnerTeam) => void;
+  onSetMatchWinner: (match: MatchWithPlayers, winnerTeam: WinnerTeam) => void;
   onShowResetMatchmaking: () => void;
   onRenameQueue: () => void;
   onCancelQueuedMatch: (match: MatchWithPlayers) => void;
@@ -64,7 +67,7 @@ function RateChip({ label, value, muted = false }: { label: string; value: strin
 const courtCountButtonClass =
   "inline-flex h-7 w-7 items-center justify-center rounded-full text-base font-black leading-none text-slate-700 transition-colors hover:bg-sky-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40";
 
-type Overlay = "up-next" | "courts" | "match-log" | null;
+type Overlay = "up-next" | "courts" | "match-log" | "leaderboard" | null;
 
 // The Courts tab (ported from the old QueueCourtsTab).
 export function CourtsTab({
@@ -82,6 +85,7 @@ export function CourtsTab({
   onRematchCourt,
   onPlayAgain,
   onFinishCourt,
+  onSetMatchWinner,
   onShowResetMatchmaking,
   onRenameQueue,
   onCancelQueuedMatch,
@@ -131,9 +135,12 @@ export function CourtsTab({
               setOverlay(null);
               onPlayAgain(match);
             }}
+            onSetWinner={onSetMatchWinner}
           />
         </OverlayPanel>
       )}
+
+      {overlay === "leaderboard" && <LeaderboardPanel queueId={queue.id} players={players} onClose={() => setOverlay(null)} />}
 
       {overlay === "courts" && (
         <OverlayPanel
@@ -306,6 +313,13 @@ export function CourtsTab({
                         className="inline-flex min-h-8 items-center justify-center rounded-full border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50 cursor-pointer"
                       >
                         Match Log {matchLog.total > 0 ? `(${matchLog.total})` : ""}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setOverlay("leaderboard")}
+                        className="inline-flex min-h-8 items-center justify-center rounded-full border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50 cursor-pointer"
+                      >
+                        Leaderboard
                       </button>
                       {/* Reset clears every court and Up Next: kept away from a stray tap. */}
                       <MoreMenu

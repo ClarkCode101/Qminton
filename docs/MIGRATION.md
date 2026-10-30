@@ -462,6 +462,28 @@ late arrivals (games in proportion to time there, same waits), never-repeat-team
   all 4 fail on the old engine. Total 204. Simulation script kept outside the repo (scratchpad).
 - Not changed (no unfairness measured): rest counter counts players on break; rest drops on queue AND on start.
 
+### 🧪 Win stats + Leaderboard (owner's idea 2026-10-30; new feature; SQL applied by the owner in the SQL Editor; committed, owner pushes)
+Owner chose: **win buttons on the court card** (one tap = finish + result) and a **Leaderboard button in the Courts
+toolbar** (overlay, no new tab, not on the public display). Per session only (players are per queue, no profiles).
+- DB `20261104120000_match_results.sql`: `matches.winner_team` (1/2, only on completed matches, null = no result);
+  `finish_game` + `rematch_court` get optional `p_winner_team` (default null = old behavior; bodies otherwise the
+  same as their files; old signatures dropped); new `set_match_winner(queue, match, winner|null)` (organizer, only
+  finished matches, version bump). Owner checked first that the live finish_game / rematch_court matched their files
+  (md5 OK), ran the dry-run `supabase/dry-runs/20261104_match_results_dry_run.sql` in the SQL Editor (**13/13 OK**),
+  then applied the migration there (MCP execute_sql / type generation were declined, so like steps 4/8/10 it is NOT
+  in Supabase's migration history). Verified (owner ran the read-only query): all 3 functions have p_winner_team,
+  security definer, anon can't execute, authenticated can.
+- Court card: "Finish Game" → **"Team 1 won" / "Team 2 won"** (green, full width) + small **"No result"** and
+  **"Rematch"**; Rematch first asks "Who won this round?" (Team 1 / Team 2 / "Rematch, no result" / Cancel).
+  Toast "Gus + Hal won / Court is now available".
+- Match Log: "· Team 2 won" / "· No result", the winners in green; **"Result"** button → Team 1 won / Team 2 won /
+  No result (`set_match_winner`).
+- Leaderboard overlay ("Most wins"): # (top 3 badges), Player, Wins, W-L, Win % (from 3 results). Doubles: both
+  partners get the win. Ties share a place. Computed in the browser (`features/matchmaking/leaderboard.ts`) from
+  `listMatchResults` (completed + winner); loads only while open; players who left keep their saved name.
+- `database.ts` edited by hand in the generator's format (MCP type generation declined). Tests: 212. Screenshots
+  1280 / 390 checked.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

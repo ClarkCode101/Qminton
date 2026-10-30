@@ -10,8 +10,10 @@ import {
   getMatchmakingSnapshot,
   listActiveMatches,
   listMatchHistory,
+  listMatchResults,
   rematchCourt,
   resetMatchmaking,
+  setMatchWinner,
   type MatchWithPlayers,
 } from "@/services/matches";
 import { listPlayers, type Player } from "@/services/players";
@@ -34,6 +36,8 @@ vi.mock("@/services/matches", () => ({
   finishGame: vi.fn(),
   rematchCourt: vi.fn(),
   resetMatchmaking: vi.fn(),
+  setMatchWinner: vi.fn(),
+  listMatchResults: vi.fn(),
 }));
 
 const queue: Queue = {
@@ -89,6 +93,7 @@ const queuedMatch: MatchWithPlayers = {
   created_at: "2026-10-22T00:00:00Z",
   started_at: null,
   completed_at: null,
+  winner_team: null,
   match_players: ["Eve", "Fay", "Gus", "Hal"].map((name, index) => ({
     match_id: "m9",
     queue_id: "q1",
@@ -148,7 +153,8 @@ describe("starting and queueing matches", () => {
     expect(within(log).getByText("Cancelled")).toBeInTheDocument();
     expect(within(log).getByText("Coming up #2")).toBeInTheDocument();
     expect(within(log).getByText("Queued match cancelled by operator")).toBeInTheDocument();
-    expect(within(log).getAllByText("Eve + Fay vs Gus + Hal")).toHaveLength(2);
+    expect(within(log).getAllByText((_, element) => element?.tagName === "P" && element.textContent === "Eve + Fay vs Gus + Hal")).toHaveLength(2);
+    expect(within(log).getByText("· No result")).toBeInTheDocument();
   });
 
   it("finishes the game on a court and shows the result", async () => {
@@ -165,12 +171,58 @@ describe("starting and queueing matches", () => {
     vi.mocked(finishGame).mockResolvedValue("Court is now available");
     renderApp(routes, "/queue/q1");
 
+    // One tap: finish + who won (owner, 2026-10-30).
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Finish Game" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" }));
     });
 
-    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1");
-    expect(await screen.findByText("Court is now available")).toBeInTheDocument();
+    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1", 2);
+    expect(await screen.findByText("Gus + Hal won")).toBeInTheDocument();
+    expect(screen.getByText("Court is now available")).toBeInTheDocument();
+  });
+
+  it("can finish a game without a result", async () => {
+    vi.mocked(listActiveMatches).mockResolvedValue([
+      { ...queuedMatch, id: "m1", status: "started", queue_order: null, court_no: 2, match_no: 4, started_at: new Date().toISOString() },
+    ]);
+    vi.mocked(finishGame).mockResolvedValue("Court is now available");
+    renderApp(routes, "/queue/q1");
+
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("button", { name: "Finish Court 2 without a result" }));
+    });
+    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1", null);
+  });
+
+  it("changes the result of a finished match in the Match Log", async () => {
+    vi.mocked(setMatchWinner).mockResolvedValue();
+    vi.mocked(listMatchHistory).mockResolvedValue({
+      entries: [{ ...queuedMatch, id: "h1", status: "completed", queue_order: null, court_no: 1, match_no: 3, winner_team: 1 }],
+      total: 1,
+    });
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Match Log (1)" }));
+    expect(screen.getByText("· Team 1 won")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Change result of Eve + Fay vs Gus + Hal" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Gus + Hal won" }));
+    });
+    expect(setMatchWinner).toHaveBeenCalledWith("q1", "h1", 2);
+    expect(await screen.findByText("Result saved: Team 2 won")).toBeInTheDocument();
+  });
+
+  it("shows the leaderboard from the recorded results", async () => {
+    vi.mocked(listMatchResults).mockResolvedValue([
+      { ...queuedMatch, id: "r1", status: "completed", queue_order: null, court_no: 1, match_no: 1, winner_team: 2 },
+    ]);
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Leaderboard" }));
+    const dialog = screen.getByRole("dialog", { name: "Most wins" });
+    const rows = await within(dialog).findAllByRole("row");
+    // Header + Gus and Hal (1-0) first, then Eve and Fay (0-1).
+    expect(rows.slice(1).map((row) => row.textContent)).toEqual(["1Gus11-0—", "1Hal11-0—", "3Eve00-1—", "3Fay00-1—"]);
   });
 
   it("takes a match off its court at once, even when the reload is slow", async () => {
@@ -189,11 +241,11 @@ describe("starting and queueing matches", () => {
     renderApp(routes, "/queue/q1");
 
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Finish Game" }));
+      fireEvent.click(await screen.findByRole("button", { name: /without a result/ }));
     });
 
     expect(await screen.findByText("Court is not occupied")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Finish Game" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /without a result/ })).not.toBeInTheDocument();
   });
 
   it("resets matchmaking, optionally including players on break", async () => {
@@ -314,10 +366,10 @@ describe("auto-start", () => {
 
     expect(await screen.findByRole("switch", { name: "Auto-start" })).toHaveAttribute("aria-checked", "false");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Finish Game" }));
+      fireEvent.click(screen.getByRole("button", { name: /without a result/ }));
     });
 
-    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1");
+    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1", null);
     expect(getMatchmakingSnapshot).not.toHaveBeenCalled();
     expect(createMatch).not.toHaveBeenCalled();
   });
@@ -349,10 +401,10 @@ describe("auto-start", () => {
 
     expect(await screen.findByRole("switch", { name: "Auto-start" })).toHaveAttribute("aria-checked", "true");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Finish Game" }));
+      fireEvent.click(screen.getByRole("button", { name: /without a result/ }));
     });
 
-    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1");
+    expect(finishGame).toHaveBeenCalledWith("q1", 2, "m1", null);
     expect(createMatch).toHaveBeenCalledTimes(2);
     expect(vi.mocked(createMatch).mock.calls[0][0].expectedVersion).toBe(7);
     expect(await screen.findByText("Auto-start: started 1 match (Court 2) + 1 ready in Up Next")).toBeInTheDocument();
@@ -387,7 +439,7 @@ describe("auto-start", () => {
     renderApp(routes, "/queue/q1");
 
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Finish Game" }));
+      fireEvent.click(await screen.findByRole("button", { name: /without a result/ }));
     });
 
     expect(createMatch).toHaveBeenCalledTimes(1);
@@ -401,7 +453,7 @@ describe("auto-start", () => {
     renderApp(routes, "/queue/q1");
 
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Finish Game" }));
+      fireEvent.click(await screen.findByRole("button", { name: /without a result/ }));
     });
 
     expect(createMatch).not.toHaveBeenCalled();
@@ -415,7 +467,7 @@ describe("auto-start", () => {
     renderApp(routes, "/queue/q1");
 
     await act(async () => {
-      fireEvent.click(await screen.findByRole("button", { name: "Finish Game" }));
+      fireEvent.click(await screen.findByRole("button", { name: /without a result/ }));
     });
 
     expect(getMatchmakingSnapshot).toHaveBeenCalledTimes(1);
@@ -530,8 +582,13 @@ describe("custom match and rematch (owner, 2026-10-22)", () => {
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: /^Rematch on Court 1/ }));
     });
+    // First: who won the round that just ended.
+    expect(screen.getByText("Who won this round?")).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /\(Team 1\): rematch on Court 1/ }));
+    });
 
-    expect(rematchCourt).toHaveBeenCalledWith("q1", 1, "m1");
+    expect(rematchCourt).toHaveBeenCalledWith("q1", 1, "m1", 1);
     // Not "finish, then a new match" (that would give the court to Up Next first).
     expect(finishGame).not.toHaveBeenCalled();
     expect(createMatch).not.toHaveBeenCalled();

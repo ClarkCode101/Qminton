@@ -1,5 +1,7 @@
+import { useState } from "react";
+
 import { formatTeamLabel, teamPlayers } from "@/features/matchmaking/match-view";
-import type { MatchWithPlayers } from "@/services/matches";
+import type { MatchWithPlayers, WinnerTeam } from "@/services/matches";
 import type { GameMode } from "@/services/queues";
 import type { Enums } from "@/types/database";
 
@@ -24,17 +26,25 @@ function placeLabel(match: MatchWithPlayers): string {
   return match.court_no !== null ? `Court ${match.court_no}` : `Coming up #${match.queue_length || 1}`;
 }
 
+const smallButtonClass =
+  "inline-flex min-h-8 shrink-0 items-center rounded-lg border px-3 text-xs font-semibold transition-colors cursor-pointer";
+
 // onPlayAgain: "Play again" on finished matches opens a custom match with the
 // same teams (owner, 2026-10-22: groups ask for a round 2).
+// onSetWinner: fix a wrong "Team N won" tap, or add / clear a result (win stats).
 export function MatchLogList({
   matches,
   mode,
   onPlayAgain,
+  onSetWinner,
 }: {
   matches: MatchWithPlayers[];
   mode: GameMode;
   onPlayAgain?: (match: MatchWithPlayers) => void;
+  onSetWinner?: (match: MatchWithPlayers, winnerTeam: WinnerTeam) => void;
 }) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   if (matches.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-sky-200 bg-sky-50/40 px-4 py-10 text-center text-sm text-slate-500">
@@ -47,6 +57,11 @@ export function MatchLogList({
     <ol className="space-y-2" aria-label="Recent results">
       {matches.map((match) => {
         const status = STATUS[match.status];
+        const isEditing = editingId === match.id;
+        const teamLabel = (team: 1 | 2) => formatTeamLabel(teamPlayers(match, team), mode);
+        const teamClass = (team: 1 | 2) =>
+          match.winner_team === team ? "font-bold text-emerald-700" : match.winner_team ? "font-semibold text-slate-500" : "font-semibold text-slate-700";
+
         return (
           <li key={match.id} className="rounded-xl border border-sky-100 bg-slate-50/70 px-4 py-3">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
@@ -55,21 +70,66 @@ export function MatchLogList({
               </span>
               <span className="text-xs text-slate-500">{placeLabel(match)}</span>
               <span className="text-xs text-slate-500">{formatWhen(match)}</span>
-            </div>
-            <div className="flex items-center justify-between gap-3">
-              <p className="min-w-0 text-sm font-semibold text-slate-700">
-                {formatTeamLabel(teamPlayers(match, 1), mode)} vs {formatTeamLabel(teamPlayers(match, 2), mode)}
-              </p>
-              {onPlayAgain && match.status === "completed" && (
-                <button
-                  type="button"
-                  onClick={() => onPlayAgain(match)}
-                  className="inline-flex min-h-8 shrink-0 items-center rounded-lg border border-sky-200 bg-white px-3 text-xs font-semibold text-sky-700 transition-colors hover:bg-sky-50 cursor-pointer"
-                >
-                  Play again
-                </button>
+              {match.status === "completed" && (
+                <span className="text-xs font-medium text-slate-500">
+                  {match.winner_team ? `· Team ${match.winner_team} won` : "· No result"}
+                </span>
               )}
             </div>
+            <div className="flex items-center justify-between gap-3">
+              <p className="min-w-0 text-sm">
+                <span className={teamClass(1)}>{teamLabel(1)}</span>
+                <span className="text-slate-400"> vs </span>
+                <span className={teamClass(2)}>{teamLabel(2)}</span>
+              </p>
+              {match.status === "completed" && (onSetWinner || onPlayAgain) && (
+                <div className="flex shrink-0 gap-1.5">
+                  {onSetWinner && (
+                    <button
+                      type="button"
+                      onClick={() => setEditingId(isEditing ? null : match.id)}
+                      aria-expanded={isEditing}
+                      aria-label={`Change result of ${teamLabel(1)} vs ${teamLabel(2)}`}
+                      className={`${smallButtonClass} border-slate-200 bg-white text-slate-600 hover:bg-slate-50`}
+                    >
+                      Result
+                    </button>
+                  )}
+                  {onPlayAgain && (
+                    <button
+                      type="button"
+                      onClick={() => onPlayAgain(match)}
+                      className={`${smallButtonClass} border-sky-200 bg-white text-sky-700 hover:bg-sky-50`}
+                    >
+                      Play again
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+            {isEditing && onSetWinner && (
+              <div role="group" aria-label="Who won?" className="mt-2 flex flex-wrap gap-1.5">
+                {([1, 2, null] as const).map((team) => {
+                  const isCurrent = match.winner_team === team;
+                  return (
+                    <button
+                      key={team ?? "none"}
+                      type="button"
+                      aria-pressed={isCurrent}
+                      onClick={() => {
+                        setEditingId(null);
+                        if (!isCurrent) onSetWinner(match, team);
+                      }}
+                      className={`${smallButtonClass} ${
+                        isCurrent ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {team ? `${teamLabel(team)} won` : "No result"}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             {match.cancel_reason && <p className="mt-1 text-xs text-rose-600">{match.cancel_reason}</p>}
           </li>
         );

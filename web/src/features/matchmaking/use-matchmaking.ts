@@ -13,10 +13,13 @@ import {
   getMatchmakingSnapshot,
   listActiveMatches,
   listMatchHistory,
+  listMatchResults,
   rematchCourt,
   resetMatchmaking,
+  setMatchWinner,
   type CreateMatchResult,
   type MatchWithPlayers,
+  type WinnerTeam,
 } from "@/services/matches";
 import type { Player } from "@/services/players";
 
@@ -28,6 +31,7 @@ import type { Player } from "@/services/players";
 export const matchKeys = {
   active: (queueId: string) => ["queues", queueId, "matches"] as const,
   history: (queueId: string) => ["queues", queueId, "history"] as const,
+  results: (queueId: string) => ["queues", queueId, "results"] as const,
 };
 
 const VERSION_CONFLICT = "This queue was changed on another device. Please try again.";
@@ -59,6 +63,28 @@ export function useActiveMatches(queueId: string) {
 // The newest 12 Match Log entries (old overlay limit) + the total for the button.
 export function useMatchHistory(queueId: string) {
   return useQuery({ queryKey: matchKeys.history(queueId), queryFn: () => listMatchHistory(queueId, 12) });
+}
+
+// Finished matches with a winner, for the Leaderboard (only loaded while it is open).
+export function useMatchResults(queueId: string, { enabled }: { enabled: boolean }) {
+  return useQuery({ queryKey: matchKeys.results(queueId), queryFn: () => listMatchResults(queueId), enabled });
+}
+
+// Match Log: change or clear who won a finished match.
+export function useSetMatchWinner(queueId: string) {
+  const queryClient = useQueryClient();
+  const { showToast } = useToast();
+
+  return useMutation({
+    mutationFn: ({ matchId, winnerTeam }: { matchId: string; winnerTeam: WinnerTeam }) => setMatchWinner(queueId, matchId, winnerTeam),
+    onSuccess: (_result, { winnerTeam }) => {
+      showToast(winnerTeam ? `Result saved: Team ${winnerTeam} won` : "Result cleared", "success");
+      reloadQueue(queryClient, queueId);
+    },
+    onError: (error) => {
+      showToast(toUserMessage(error, "Failed to save the result"), "error");
+    },
+  });
 }
 
 // "Start Next Match" / "Queue Next Match":
@@ -257,7 +283,8 @@ export function useRematchCourt(queueId: string) {
   const { showToast } = useToast();
 
   return useMutation({
-    mutationFn: ({ courtNo, matchId }: { courtNo: number; matchId: string }) => rematchCourt(queueId, courtNo, matchId),
+    mutationFn: ({ courtNo, matchId, winnerTeam = null }: { courtNo: number; matchId: string; winnerTeam?: WinnerTeam }) =>
+      rematchCourt(queueId, courtNo, matchId, winnerTeam),
     onSuccess: ({ courtNo, matchNo }) => {
       showToast(`Rematch on Court ${courtNo}\nSame teams again (match #${matchNo})`, "success");
       reloadQueue(queryClient, queueId);
@@ -282,10 +309,13 @@ export function useFinishGame(queueId: string) {
     );
 
   return useMutation({
-    mutationFn: ({ courtNo, matchId }: { courtNo: number; matchId: string }) => finishGame(queueId, courtNo, matchId),
-    onSuccess: (message, { matchId }) => {
+    // winnerLabel: the winners' names for the toast ("Ana & Ben won").
+    mutationFn: ({ courtNo, matchId, winnerTeam = null }: { courtNo: number; matchId: string; winnerTeam?: WinnerTeam; winnerLabel?: string }) =>
+      finishGame(queueId, courtNo, matchId, winnerTeam),
+    onSuccess: (message, { matchId, winnerLabel }) => {
       dropFromCourts(matchId);
-      showToast(message, "success");
+      showToast(winnerLabel ? `${winnerLabel} won
+${message}` : message, "success");
       reloadQueue(queryClient, queueId);
     },
     onError: (error, { matchId }) => {
