@@ -86,3 +86,57 @@ describe("a 50-player doubles session", () => {
     }
   });
 });
+
+// The only Advanced player among 13 Beginners, 2 courts, 60 games. Before the
+// "head of the line always plays" rule they were skipped again and again
+// (every match with them is uneven), so they played far fewer games.
+function simulateLoneOutlier(seed: number) {
+  const players: EnginePlayer[] = Array.from({ length: 14 }, (_, index) => ({
+    id: index + 1,
+    name: `P${index + 1}`,
+    skill: index === 0 ? "advance" : "beginner",
+    queuePosition: index,
+    gamesPlayed: 0,
+    isPlaying: false,
+    isWaitingMatch: false,
+    isPaused: false,
+    restGamesNeeded: 0,
+  }));
+  const memory = emptyPairMemory();
+  const rng = createSeededRng(seed);
+  const onCourt: EnginePlayer[][] = [];
+  let nextPosition = players.length;
+
+  for (let matchNo = 1; matchNo <= 60; matchNo += 1) {
+    if (onCourt.length === 2) {
+      for (const player of onCourt.shift()!) {
+        player.isPlaying = false;
+        player.queuePosition = nextPosition++;
+      }
+    }
+    const result = pickMatch({ mode: "doubles", players, currentMatchNo: matchNo - 1, hasPendingMatches: false, memory, rng });
+    if (!result.ok) throw new Error(result.message);
+    for (const team of [result.team1, result.team2]) {
+      const key = pairKey(team[0].id, team[1].id);
+      memory.partner.set(key, matchNo);
+      memory.partnerCount.set(key, (memory.partnerCount.get(key) ?? 0) + 1);
+    }
+    const all = [...result.team1, ...result.team2];
+    for (const player of all) {
+      player.isPlaying = true;
+      player.gamesPlayed += 1;
+    }
+    onCourt.push(all);
+  }
+  return players.map((player) => player.gamesPlayed);
+}
+
+describe("a lone skill outlier", () => {
+  it("gets as many games as everyone else", () => {
+    for (const seed of [1, 2, 3]) {
+      const games = simulateLoneOutlier(seed);
+      // Measured: before the rule 11-12 games vs 17-18 for the others; now 16 (others 16-18).
+      expect(games[0]).toBeGreaterThanOrEqual(Math.min(...games.slice(1)) - 1);
+    }
+  });
+});

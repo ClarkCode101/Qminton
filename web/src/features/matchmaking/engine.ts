@@ -225,10 +225,11 @@ export function pickMatch({ mode, players, currentMatchNo, hasPendingMatches, me
   if (restedPool.length >= playersNeeded) {
     eligible = [...restedPool];
     // Tight rested pool: add a small buffer of the least-resting players so the
-    // scorer can avoid forcing an immediate rematch. (Like the old code, this
-    // buffer looks at every off-court player, including ones on break.)
+    // scorer can avoid forcing an immediate rematch. Fix (2026-10-30): the old
+    // code also put players on break in this buffer, so a player on break could
+    // be picked (the database then refused the match and the court sat empty).
     if (restedPool.length < playersNeeded * 2) {
-      const restingPool = players.filter((player) => isOffCourt(player) && !isRested(player)).sort(byReadiness);
+      const restingPool = players.filter((player) => isAvailable(player) && !isRested(player)).sort(byReadiness);
       eligible.push(...restingPool.slice(0, playersNeeded));
     }
   } else {
@@ -247,6 +248,13 @@ export function pickMatch({ mode, players, currentMatchNo, hasPendingMatches, me
 
   // Most ready first: lowest rest, fewest games, earliest in the queue.
   eligible.sort(byReadiness);
+  // New (owner OK 2026-10-30): the head of the line always plays in the next
+  // match; the scorer only picks who joins them. Before, a player whose skill
+  // made every match uneven (e.g. the only Advanced among Beginners) could be
+  // skipped again and again: in a simulation they waited up to 89 minutes while
+  // everyone else waited at most 27. Balance, new partners and rest still
+  // decide the other players.
+  const head = eligible[0];
 
   let team1: EnginePlayer[];
   let team2: EnginePlayer[];
@@ -265,8 +273,13 @@ export function pickMatch({ mode, players, currentMatchNo, hasPendingMatches, me
       return { pair: [p1, p2] as const, score, isImmediateRematch, parts: { skillDiff, repeatPenalty, countPenalty, restPenalty } };
     });
 
+    // With the head of the line, avoiding an immediate rematch when possible;
+    // if every opponent of the head would be one, any non-rematch pair.
+    const withHead = scored.filter((item) => item.pair.includes(head));
+    const headNonImmediate = withHead.filter((item) => !item.isImmediateRematch);
     const nonImmediate = scored.filter((item) => !item.isImmediateRematch);
-    const candidates = nonImmediate.length > 0 ? nonImmediate : scored;
+    const candidates =
+      headNonImmediate.length > 0 ? headNonImmediate : nonImmediate.length > 0 ? nonImmediate : scored;
     if (candidates.length === 0) {
       return { ok: false, message: "Unable to generate singles pairing" };
     }
@@ -282,6 +295,7 @@ export function pickMatch({ mode, players, currentMatchNo, hasPendingMatches, me
     let best: { teamA: EnginePlayer[]; teamB: EnginePlayer[]; parts: DoublesParts } | null = null;
 
     for (const quartet of combinations(pool, 4)) {
+      if (!quartet.includes(head)) continue;
       // Splits that keep the first player on team A (avoids mirrored duplicates).
       for (const combo of combinations([0, 1, 2, 3], 2)) {
         if (!combo.includes(0)) continue;

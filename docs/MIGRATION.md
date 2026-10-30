@@ -443,6 +443,25 @@ Frontend only, no SQL; same rules and dialogs.
   - Expanded player row: **"Charge or refund"** button opens the dialog with that player picked.
   - Tests: 200. Checked at 1280×800 and 390px (temporary preview, deleted).
 
+### 🧪 Matchmaking fairness review (owner, 2026-10-30; owner OK'd both fixes; committed, owner pushes)
+Simulated whole sessions (game times, the DB rest rule, Up Next, breaks, late arrivals; 8 group types × 10 runs)
+with the real engine. Fair already: 50 mixed players / 4 courts (3–5 games each in 3 h, same waits per skill),
+late arrivals (games in proportion to time there, same waits), never-repeat-teammates (0 repeats). Two problems:
+1. **Lone skill outlier skipped** (e.g. the only Advanced among 13 Beginners, or the reverse): every match with them
+   is uneven (+20), so the scorer left them out while 4 others could make an even game. Measured: 4.3 games vs 7.3,
+   waits up to 89 min (others max 27). Singles similar (up to 65 min). Fix = changes old OrcaRally behavior:
+   **the head of the line (most ready: rest, fewest games, queue order) is always in the next match**; the scorer
+   picks who joins them (balance, new partners, rest as before). After: 6.3 games, worst wait 29 min; singles worst
+   65 → 35 min. Cost: in a group with an outlier fewer perfectly even games (83% → 75%); mixed groups ~unchanged.
+2. **A player on break could be picked** (old bug): with a tight rested pool the engine adds a few resting players,
+   and that list included players on break; `create_match` refused ("Some selected players are no longer
+   available") and a retry picked the same → court sat empty. 19 times in 10 sessions with 15% breaks. Fix: only
+   available players in that list. (In the old app the player on break was actually put on court.)
+- `engine.ts` only (no SQL). Tests: 4 new (`engine.test.ts`: break player never picked, head of the line in doubles
+  and singles; `engine-session.test.ts`: lone Advanced among 13 Beginners gets 16 games vs 16–18, before 11–12);
+  all 4 fail on the old engine. Total 204. Simulation script kept outside the repo (scratchpad).
+- Not changed (no unfairness measured): rest counter counts players on break; rest drops on queue AND on start.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

@@ -234,3 +234,35 @@ describe("pickMatch: output", () => {
     ).toBe("Picked a doubles match that avoids recent repeat pairings, and keeps the teams close in level.");
   });
 });
+
+describe("pickMatch: fairness fixes (owner OK 2026-10-30)", () => {
+  it("never picks a player on break, even when they would make the match more even", () => {
+    // Tight rested pool (4): the scorer looks at a few resting players too.
+    // P is on break with rest 1; swapping P in for Adv would make it even.
+    const players = [
+      player("I1"),
+      player("I2"),
+      player("I3"),
+      player("Adv", { skill: "advance" }),
+      player("P", { isPaused: true, restGamesNeeded: 1 }),
+    ];
+    for (let seed = 1; seed <= 10; seed += 1) {
+      expect(names(run({ players }, seed)).all).toEqual(["Adv", "I1", "I2", "I3"]);
+    }
+  });
+
+  it("always puts the head of the line in the next match, even if it makes the match uneven", () => {
+    // The only Advanced player, first in line; 7 Beginners would make even games without them.
+    const players = [player("Adv", { skill: "advance" }), ...["B1", "B2", "B3", "B4", "B5", "B6", "B7"].map((name) => player(name, { skill: "beginner" }))];
+    for (let seed = 1; seed <= 10; seed += 1) {
+      expect(names(run({ players }, seed)).all).toContain("Adv");
+    }
+  });
+
+  it("singles: the head of the line plays next", () => {
+    const players = [player("Adv", { skill: "advance" }), ...["B1", "B2", "B3", "B4", "B5"].map((name) => player(name, { skill: "beginner" }))];
+    for (let seed = 1; seed <= 10; seed += 1) {
+      expect(names(run({ mode: "singles", players }, seed)).all).toContain("Adv");
+    }
+  });
+});
