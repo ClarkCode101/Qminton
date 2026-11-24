@@ -1,0 +1,4 @@
+/* Only loaded with the intro page: Archivo = headings and text, Kalam = handwriting. */
+@import "@fontsource-variable/archivo";
+@import "@fontsource/kalam/latin-400.css";
+@import "@fontsource/kalam/latin-700.css";

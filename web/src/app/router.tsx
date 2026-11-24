@@ -7,8 +7,14 @@ import { RequireAuth } from "@/features/auth/require-auth";
 // screen they open (e.g. the public display never loads the billing code).
 export const router = createBrowserRouter([
   {
-    path: "/login",
-    lazy: async () => ({ Component: (await import("@/pages/login-page")).LoginPage }),
+    // "/" = public intro page when logged out, the latest queue when logged in.
+    // "/login" = the same intro page with its board turned to the login form.
+    // One shared parent, so going between the two can animate.
+    lazy: async () => ({ Component: (await import("@/pages/root-page")).RootPage }),
+    children: [
+      { path: "/", element: null },
+      { path: "/login", element: null },
+    ],
   },
   {
     // Public: anyone with the link can watch the courts, no login needed.
@@ -24,10 +30,6 @@ export const router = createBrowserRouter([
     // Organizer pages: only for logged-in users.
     element: <RequireAuth />,
     children: [
-      {
-        path: "/",
-        lazy: async () => ({ Component: (await import("@/pages/home-page")).HomePage }),
-      },
       {
         path: "/landing",
         lazy: async () => ({ Component: (await import("@/pages/landing-page")).LandingPage }),

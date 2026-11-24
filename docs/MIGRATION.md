@@ -508,6 +508,29 @@ No data was ever wrong (the version check refused the stale pick). Fix (frontend
    removed (the cards already say In Use).
 - Tests: 216 (1 new: locked for the first minute). Checked at 1850×900 (2 and 3 courts) and 390px.
 
+### 🧪 Public intro page (owner's request 2026-11-24; new feature, skeuomorphic; committed, owner pushes and tests)
+Frontend only, no SQL. Owner approved an HTML mockup first (deleted once it was in the app).
+- `/` is now public: `pages/root-page.tsx` = logged out → `IntroPage`, logged in → `HomePage` (latest queue, as
+  before). Both lazy. **Behavior change:** logged-out visitors at `/` see the intro instead of going straight to
+  `/login`. `/landing`, `/queue/:id` are unchanged (still send to `/login`).
+- `pages/intro-page.tsx` + `features/intro/`: the page is a court seen from above; queue board (working sample:
+  Finish game moves the name tags), net, clipboard, QR stand, TV (mirrors the board), receipt, racket.
+  `intro.module.css` = a CSS module, so nothing leaks into the app. `sample-session.ts` is a small demo picker, not the
+  real engine; the page never calls Supabase for data. The sample QR only opens the site itself.
+- Fonts (only with this page): `@fontsource-variable/archivo`, `@fontsource/kalam` (self-hosted, OFL).
+- **Login on the back of the board** (owner, 2026-11-24): Log in turns the board around (0.75 s) to the login form
+  (brass label holders, red label-tape errors, "Back to the queue board"). `/login` is the same page with the board
+  already turned; `/` and `/login` share one parent route (`RootPage`) so the turn animates and the browser's back
+  button works. Same login rules, `?next=` and messages. Login errors now show on the form, not as a toast. A typed
+  password is cleared when the board turns back. The side facing away is `inert`. Phones scroll to the form and don't
+  pop up the keyboard. Removed: `login-page.tsx` (old card) and `court-backdrop.tsx`; tests moved to
+  `features/intro/login-board.test.tsx`.
+- **New logo** (owner's own image, 2026-11-24; replaces the 2026-10-19 one): traced to vector shapes (98% pixel overlap
+  with the image), colors changed to the app's blues (tile blue-600 → blue-900, ring white → sky-400, sky-400 band and
+  speed lines; owner chose blue over a navy version). `components/qminton-logo-paths.ts` + `qminton-logo.tsx`, same drawing in
+  `public/favicon.svg` (`qminton-logo.test.ts` checks they match).
+- Reduced motion respected. Checked at 1440, 1280, 1024, 820 and 390 (no sideways scroll). Tests: 229.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 
@@ -962,7 +985,7 @@ Plus: `queue_summaries` view; `get_display(queue_id)` SECURITY DEFINER RPC for t
 ---
 
 ## Feature inventory (must all survive the migration)
-**Pages:** `/` (redirect to latest queue, else empty workspace with Courts/Players/Billing preview tabs), `/landing` (queue deck), organizer view (tabs Courts / Players / Billing), public display. (`/download/android` dropped with Android.)
+**Pages:** `/` (logged out: public intro page; logged in: redirect to latest queue, else empty workspace with Courts/Players/Billing preview tabs), `/landing` (queue deck), organizer view (tabs Courts / Players / Billing), public display. (`/download/android` dropped with Android.)
 
 **Queues:** create (name, singles/doubles, court fee, game rate; default 2 courts); list with search + sort (Latest / A–Z) on landing and in navbar popup; switch; delete with confirm; auto-open latest; summary cards.
 

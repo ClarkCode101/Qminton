@@ -2,8 +2,10 @@ import { z } from "zod";
 
 // Helpers for "after logging in, go back to the page you wanted".
 
+export const LOGIN_PATH = "/login";
+
 export function buildLoginPath(nextPath: string): string {
-  return nextPath === "/" ? "/login" : `/login?next=${encodeURIComponent(nextPath)}`;
+  return nextPath === "/" ? LOGIN_PATH : `${LOGIN_PATH}?next=${encodeURIComponent(nextPath)}`;
 }
 
 // Only allow paths inside this app (e.g. "/queue/abc"). Anything else, such as
