@@ -9,8 +9,10 @@ import {
   csvEscape,
   formatSharePreview,
   getBillingTotals,
+  getCollectedByMethod,
   getLatestReversiblePayment,
   getVisibleRosterRows,
+  groupUnpaidFirst,
   searchLedger,
   splitAmountEvenly,
 } from "@/features/billing/billing-roster";
@@ -85,6 +87,50 @@ describe("undo stack (old _latest_reversible_payment_entry)", () => {
 
     const undoFirst = entry(1, -40, "payment");
     expect(getLatestReversiblePayment([first, second, undoSecond, undoFirst], 1)).toBeNull();
+  });
+});
+
+describe("cash register receipt", () => {
+  it("leaves undone payments out of the receipt and the per-method totals", () => {
+    const rows = buildRosterRows(
+      [makePlayer(1, "Ana"), makePlayer(2, "Ben")],
+      [
+        entry(1, 200, "court_fee"),
+        entry(1, 50, "payment", { payment_method: "gcash" }),
+        entry(1, 60, "payment", { payment_method: "cash" }),
+        // Undoes the ₱60 cash payment.
+        entry(1, -60, "payment"),
+        entry(2, 100, "court_fee"),
+        entry(2, 70, "payment", { payment_method: "cash" }),
+        entry(2, 30, "payment"),
+      ],
+    );
+
+    expect(rows[0].payments.map((payment) => payment.amount)).toEqual([50]);
+    const byMethod = getCollectedByMethod(rows);
+    expect(byMethod).toEqual([
+      { method: "cash", amount: 70 },
+      { method: "gcash", amount: 50 },
+      { method: null, amount: 30 },
+    ]);
+    // Always adds up to what the players paid.
+    expect(byMethod.reduce((total, { amount }) => total + amount, 0)).toBe(rows[0].paymentTotal + rows[1].paymentTotal);
+  });
+
+  it("lists unpaid, then partial, then paid, keeping the chosen sort inside each", () => {
+    const rows = buildRosterRows(
+      [makePlayer(1, "Paid"), makePlayer(2, "Partial"), makePlayer(3, "Small"), makePlayer(4, "Big")],
+      [
+        entry(1, 50, "court_fee"),
+        entry(1, 50, "payment"),
+        entry(2, 500, "court_fee"),
+        entry(2, 10, "payment"),
+        entry(3, 20, "court_fee"),
+        entry(4, 90, "court_fee"),
+      ],
+    );
+    const sorted = groupUnpaidFirst(getVisibleRosterRows(rows, "", "all", "highest-balance"));
+    expect(sorted.map((row) => row.player.name)).toEqual(["Big", "Small", "Partial", "Paid"]);
   });
 });
 

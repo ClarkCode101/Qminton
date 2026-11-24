@@ -1,8 +1,10 @@
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 
-import { MoreMenu, type MoreMenuItem } from "@/components/more-menu";
+import "@/components/skeu-fonts.css";
+import skeu from "@/components/skeu.module.css";
 import { BillingActivity } from "@/features/billing/billing-activity";
 import { BillingModal } from "@/features/billing/billing-modal";
+import type { BillingOverlay } from "@/features/billing/billing-nav";
 import {
   billingCsvFileName,
   buildBillingCsv,
@@ -11,23 +13,28 @@ import {
   countRosterFilters,
   getBillingTotals,
   getVisibleRosterRows,
+  groupUnpaidFirst,
   type RosterFilter,
   type RosterRow,
   type RosterSort,
 } from "@/features/billing/billing-roster";
 import { BillingRosterList } from "@/features/billing/billing-roster-list";
 import { BillingSetupForm } from "@/features/billing/billing-setup-form";
+import { BillingToolbar } from "@/features/billing/billing-toolbar";
 import { AdjustmentDialog, SplitFeeDialog } from "@/features/billing/billing-tools";
-import { BulkPaymentDialog, MarkPaidDialog, PartialPaymentDialog, UndoPaymentDialog } from "@/features/billing/payment-dialogs";
+import styles from "@/features/billing/billing.module.css";
+import { CashRegister } from "@/features/billing/cash-register";
+import { UndoPaymentDialog } from "@/features/billing/payment-dialogs";
 import type { useBillingActions } from "@/features/billing/use-billing";
 import type { BillingSetupOutput } from "@/features/queues/queue-form-schema";
 import { useToast } from "@/hooks/use-toast";
 import { formatCurrency } from "@/lib/format";
-import type { LedgerEntry } from "@/services/billing";
+import type { LedgerEntry, PaymentMethod } from "@/services/billing";
 import type { Player } from "@/services/players";
 import type { Queue } from "@/services/queues";
 
-type Overlay = "setup" | "activity" | "adjust" | "split";
+// After a payment saved, wait at most this long for the new balance.
+const RELOAD_WAIT_MS = 8_000;
 
 interface Props {
   queue: Queue;
@@ -36,76 +43,143 @@ interface Props {
   ledger: LedgerEntry[];
   actions: ReturnType<typeof useBillingActions>;
   onSaveBillingSetup: (data: BillingSetupOutput) => Promise<void>;
+  // Payments, Split fee, Prices, Charge or refund: opened from the navbar.
+  overlay: BillingOverlay | null;
+  onOverlay: (overlay: BillingOverlay | null) => void;
 }
 
-// Which payment dialog is open, and for whom.
-type PaymentDialog =
-  | { kind: "full" | "partial" | "undo"; row: RosterRow }
-  | { kind: "bulk"; rows: RosterRow[] }
-  | null;
-
-const FILTERS: [RosterFilter, string][] = [
-  ["all", "All"],
-  ["unpaid", "Unpaid"],
-  ["partial", "Partial"],
-  ["paid", "Paid"],
-];
-
-// The Billing tab (ported from the old BillingView.tsx).
-export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup }: Props) {
+// The Billing tab (owner's skeuomorphic design, 2026-11-24): tap a player, the
+// bill comes out of the cash register, press Mark paid. No payment dialogs.
+export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup, overlay, onOverlay }: Props) {
   const { showToast } = useToast();
-  const [overlay, setOverlay] = useState<Overlay | null>(null);
-  // Player already picked in "Charge or refund" when opened from their row.
-  const [adjustPlayerId, setAdjustPlayerId] = useState<number | undefined>(undefined);
   const [search, setSearch] = useState("");
   const deferredSearch = useDeferredValue(search);
   const [filter, setFilter] = useState<RosterFilter>("all");
   const [sort, setSort] = useState<RosterSort>("highest-balance");
-  const [selectedBulkIds, setSelectedBulkIds] = useState<number[]>([]);
-  const [paymentDialog, setPaymentDialog] = useState<PaymentDialog>(null);
+
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [isPickingMany, setIsPickingMany] = useState(false);
+  const [pickedIds, setPickedIds] = useState<number[]>([]);
+  // Small screens: whether the register has slid up.
+  const [isRegisterOpen, setIsRegisterOpen] = useState(false);
+
+  const [method, setMethod] = useState<PaymentMethod>("cash");
+  const [reference, setReference] = useState("");
+  const [typed, setTyped] = useState<string | null>(null);
+  const [rowToUndo, setRowToUndo] = useState<RosterRow | null>(null);
 
   const rows = buildRosterRows(players, ledger);
   const activePlayers = players.filter((player) => !player.removed_at);
   const counts = countRosterFilters(rows);
   const totals = getBillingTotals(rows, ledger);
-  const visibleRows = getVisibleRosterRows(rows, deferredSearch, filter, sort);
+  const visibleRows = groupUnpaidFirst(getVisibleRosterRows(rows, deferredSearch, filter, sort));
+  const selectedRow = isPickingMany ? null : (rows.find((row) => row.player.id === selectedId) ?? null);
+  // Only players who still owe something can be paid together.
+  const pickedRows = isPickingMany ? rows.filter((row) => row.outstandingBalance > 0 && pickedIds.includes(row.player.id)) : [];
 
-  // Bulk selection only keeps players who still owe something.
-  const payableIds = new Set(rows.filter((row) => row.outstandingBalance > 0).map((row) => row.player.id));
-  const effectiveBulkIds = selectedBulkIds.filter((id) => payableIds.has(id));
-  const selectedBulkSet = new Set(effectiveBulkIds);
-  const selectedBulkRows = rows.filter((row) => selectedBulkSet.has(row.player.id));
-  const selectedBulkTotal = selectedBulkRows.reduce((total, row) => total + row.outstandingBalance, 0);
-  const visibleBulkRows = visibleRows.filter((row) => row.outstandingBalance > 0);
-  const allVisibleBulkSelected = visibleBulkRows.length > 0 && visibleBulkRows.every((row) => selectedBulkSet.has(row.player.id));
+  // The ledger a payment was based on. Until the reloaded one arrives the old
+  // balance is still on screen, so a second tap must not pay it again.
+  const [paidFrom, setPaidFrom] = useState<LedgerEntry[] | null>(null);
+  useEffect(() => {
+    if (!paidFrom) return;
+    const timer = setTimeout(() => setPaidFrom(null), RELOAD_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [paidFrom]);
+  const isSaving =
+    actions.markPaid.isPending || actions.markPaidBulk.isPending || actions.undoPayment.isPending || paidFrom === ledger;
 
-  const toggleBulk = (playerId: number) =>
-    setSelectedBulkIds((ids) => (ids.includes(playerId) ? ids.filter((id) => id !== playerId) : [...ids, playerId]));
+  const resetPayment = () => {
+    setTyped(null);
+    setMethod("cash");
+    setReference("");
+  };
 
-  const toggleVisibleBulk = () => {
-    const visibleIds = visibleBulkRows.map((row) => row.player.id);
-    setSelectedBulkIds((ids) =>
-      allVisibleBulkSelected ? ids.filter((id) => !visibleIds.includes(id)) : [...new Set([...ids, ...visibleIds])],
+  const openBill = (playerId: number) => {
+    setSelectedId(playerId);
+    setIsRegisterOpen(true);
+    resetPayment();
+  };
+  const putBillAway = () => {
+    setSelectedId(null);
+    setIsRegisterOpen(false);
+    resetPayment();
+  };
+
+  const tapRow = (row: RosterRow) => {
+    const { id } = row.player;
+    if (!isPickingMany) openBill(id);
+    else setPickedIds((ids) => (ids.includes(id) ? ids.filter((picked) => picked !== id) : [...ids, id]));
+  };
+
+  const setPickMany = (on: boolean) => {
+    setIsPickingMany(on);
+    setPickedIds([]);
+    putBillAway();
+    // Nobody under Paid can be picked.
+    if (on && filter === "paid") setFilter("all");
+  };
+  const toggleEveryone = () =>
+    setPickedIds(pickedRows.length > 0 ? [] : visibleRows.filter((row) => row.outstandingBalance > 0).map((row) => row.player.id));
+
+  // Escape puts the bill away (dialogs close themselves first).
+  const hasDialog = overlay !== null || rowToUndo !== null;
+  const hasBill = selectedId !== null || isRegisterOpen;
+  useEffect(() => {
+    if (hasDialog || !hasBill) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      setSelectedId(null);
+      setIsRegisterOpen(false);
+      setTyped(null);
+      setMethod("cash");
+      setReference("");
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [hasDialog, hasBill]);
+
+  // Errors are toasts; the bill (and what was typed) then stays as it was.
+  const savePayment = async (save: () => Promise<unknown>, onSaved: () => void) => {
+    setPaidFrom(ledger);
+    try {
+      await save();
+      onSaved();
+    } catch {
+      setPaidFrom(null);
+    }
+  };
+
+  const pay = (amount?: number) => {
+    const details = { paymentMethod: method, paymentReference: method === "cash" ? undefined : reference.trim() || undefined };
+    if (isPickingMany) {
+      const playerIds = pickedRows.map((row) => row.player.id);
+      void savePayment(
+        () => actions.markPaidBulk.mutateAsync({ playerIds, ...details }),
+        () => setPickMany(false),
+      );
+    } else if (selectedRow) {
+      const playerId = selectedRow.player.id;
+      void savePayment(
+        () =>
+          actions.markPaid.mutateAsync(
+            amount === undefined ? { playerId, ...details } : { playerId, note: "Partial payment", amount, ...details },
+          ),
+        resetPayment,
+      );
+    }
+  };
+
+  const undo = async (row: RosterRow) => {
+    await savePayment(
+      () => actions.undoPayment.mutateAsync(row.player.id),
+      () => setRowToUndo(null),
     );
   };
 
-  // One line of totals instead of three cards.
-  const stats = [
-    {
-      label: "To collect",
-      value: formatCurrency(totals.outstandingTotal),
-      className: totals.outstandingTotal > 0 ? "text-amber-700" : "text-emerald-700",
-    },
-    { label: "Collected", value: formatCurrency(totals.collectedTotal), className: "text-slate-900" },
-    { label: "Total billed", value: formatCurrency(totals.billedTotal), className: "text-slate-600" },
-  ];
-
-  const toolsMenuItems: MoreMenuItem[] = [
-    { label: "Charge or refund", onSelect: () => openAdjust() },
-    { label: "Split a fee", onSelect: () => setOverlay("split") },
-    { label: "Payment activity", onSelect: () => setOverlay("activity") },
-    { label: "Billing setup", onSelect: () => setOverlay("setup") },
-  ];
+  const openNextUnpaid = () => {
+    const [next] = getVisibleRosterRows(rows, "", "unpaid", "highest-balance").filter((row) => row.player.id !== selectedId);
+    if (next) openBill(next.player.id);
+  };
 
   const shareSummary = async () => {
     const text = buildBillingSummaryText(rows, totals);
@@ -144,85 +218,93 @@ export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup
     }
   };
 
-  // Runs a save; closes the dialog only when it saved.
-  const runAndClose = async (action: () => Promise<unknown>, close: () => void) => {
+  // Closes the dialog only when it saved (errors are toasts).
+  const saveAndClose = async (save: () => Promise<unknown>) => {
     try {
-      await action();
-      close();
+      await save();
+      onOverlay(null);
     } catch {
-      // Toast already shown; keep the dialog open with what was typed.
+      // Keep the dialog open with what was typed.
     }
   };
-  const runPayment = (action: () => Promise<unknown>) => runAndClose(action, () => setPaymentDialog(null));
-
-  const openAdjust = (playerId?: number) => {
-    setAdjustPlayerId(playerId);
-    setOverlay("adjust");
-  };
-
-  const paymentBusy = actions.markPaid.isPending || actions.markPaidBulk.isPending || actions.undoPayment.isPending;
+  const closeOverlay = () => onOverlay(null);
 
   return (
-    <div className="flex-1 overflow-hidden">
-      {paymentDialog?.kind === "full" && (
-        <MarkPaidDialog
-          playerName={paymentDialog.row.player.name}
-          outstandingBalance={paymentDialog.row.outstandingBalance}
-          busy={paymentBusy}
-          onClose={() => setPaymentDialog(null)}
-          onConfirm={(details) =>
-            runPayment(() => actions.markPaid.mutateAsync({ playerId: paymentDialog.row.player.id, ...details }))
-          }
-        />
-      )}
+    <>
+      <div className={`${skeu.floor} ${styles.screen} ${isRegisterOpen ? styles.open : ""}`}>
+        <div className={styles.grid}>
+          <BillingToolbar
+            queue={queue}
+            outstandingTotal={totals.outstandingTotal}
+            search={search}
+            onSearch={setSearch}
+            sort={sort}
+            onSort={setSort}
+            isPickingMany={isPickingMany}
+            pickedCount={pickedRows.length}
+            pickedTotal={pickedRows.reduce((total, row) => total + row.outstandingBalance, 0)}
+            onTogglePickMany={() => setPickMany(!isPickingMany)}
+            onToggleEveryone={toggleEveryone}
+            onOpenRegister={() => setIsRegisterOpen(true)}
+          />
 
-      {paymentDialog?.kind === "partial" && (
-        <PartialPaymentDialog
-          playerName={paymentDialog.row.player.name}
-          outstandingBalance={paymentDialog.row.outstandingBalance}
-          busy={paymentBusy}
-          onClose={() => setPaymentDialog(null)}
-          onConfirm={(details) =>
-            runPayment(() =>
-              actions.markPaid.mutateAsync({ playerId: paymentDialog.row.player.id, note: "Partial payment", ...details }),
-            )
-          }
-        />
-      )}
+          <BillingRosterList
+            rows={visibleRows}
+            emptyText={
+              rows.length === 0
+                ? "No players yet. Charges show up here when players join."
+                : "No players match this search or filter."
+            }
+            filter={filter}
+            counts={counts}
+            onFilter={setFilter}
+            selectedId={selectedRow?.player.id ?? null}
+            isPickingMany={isPickingMany}
+            pickedIds={new Set(pickedRows.map((row) => row.player.id))}
+            onTap={tapRow}
+          />
 
-      {paymentDialog?.kind === "bulk" && (
-        <BulkPaymentDialog
-          playerNames={paymentDialog.rows.map((row) => row.player.name)}
-          totalOutstanding={paymentDialog.rows.reduce((total, row) => total + row.outstandingBalance, 0)}
-          busy={paymentBusy}
-          onClose={() => setPaymentDialog(null)}
-          onConfirm={(details) =>
-            runPayment(async () => {
-              const playerIds = paymentDialog.rows.map((row) => row.player.id);
-              await actions.markPaidBulk.mutateAsync({ playerIds, ...details });
-              setSelectedBulkIds((ids) => ids.filter((id) => !playerIds.includes(id)));
-            })
-          }
-        />
-      )}
+          <div className={styles.shade} onClick={() => (isPickingMany ? setIsRegisterOpen(false) : putBillAway())} aria-hidden="true" />
+          <CashRegister
+            rows={rows}
+            totals={totals}
+            row={selectedRow}
+            isPickingMany={isPickingMany}
+            pickedRows={pickedRows}
+            isSaving={isSaving}
+            method={method}
+            onMethod={setMethod}
+            reference={reference}
+            onReference={setReference}
+            typed={typed}
+            onTyped={setTyped}
+            onPay={pay}
+            onUndo={setRowToUndo}
+            onAdjust={(row) => {
+              setSelectedId(row.player.id);
+              onOverlay("adjust");
+            }}
+            onNextUnpaid={openNextUnpaid}
+            onPutAway={putBillAway}
+            onClose={() => (isPickingMany ? setIsRegisterOpen(false) : putBillAway())}
+            onShareSummary={() => void shareSummary()}
+            onExportCsv={exportCsv}
+          />
+        </div>
+      </div>
 
-      {paymentDialog?.kind === "undo" && (
+      {rowToUndo && (
         <UndoPaymentDialog
-          playerName={paymentDialog.row.player.name}
-          paymentAmount={paymentDialog.row.latestReversiblePaymentAmount}
-          busy={paymentBusy}
-          onClose={() => setPaymentDialog(null)}
-          onConfirm={() => runPayment(() => actions.undoPayment.mutateAsync(paymentDialog.row.player.id))}
+          playerName={rowToUndo.player.name}
+          paymentAmount={rowToUndo.latestReversiblePaymentAmount}
+          busy={actions.undoPayment.isPending}
+          onClose={() => setRowToUndo(null)}
+          onConfirm={() => undo(rowToUndo)}
         />
       )}
 
       {overlay === "activity" && (
-        <BillingActivity
-          ledger={ledger}
-          onShareSummary={() => void shareSummary()}
-          onExportCsv={exportCsv}
-          onClose={() => setOverlay(null)}
-        />
+        <BillingActivity ledger={ledger} onShareSummary={() => void shareSummary()} onExportCsv={exportCsv} onClose={closeOverlay} />
       )}
 
       {overlay === "setup" && (
@@ -230,7 +312,7 @@ export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup
           title="Billing setup"
           description="Court fee and shuttle rate. Open this when pricing needs to change."
           badge={`${formatCurrency(queue.court_fee)} + ${formatCurrency(queue.game_rate)}/game`}
-          onClose={() => setOverlay(null)}
+          onClose={closeOverlay}
           maxWidthClassName="max-w-xl"
         >
           <div className="mb-4 rounded-2xl border border-sky-200 bg-sky-50/80 p-4">
@@ -246,10 +328,10 @@ export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup
       {overlay === "adjust" && (
         <AdjustmentDialog
           rows={rows}
-          initialPlayerId={adjustPlayerId}
+          initialPlayerId={selectedRow?.player.id}
           busy={actions.adjust.isPending}
-          onSave={(input) => runAndClose(() => actions.adjust.mutateAsync(input), () => setOverlay(null))}
-          onClose={() => setOverlay(null)}
+          onSave={(input) => saveAndClose(() => actions.adjust.mutateAsync(input))}
+          onClose={closeOverlay}
         />
       )}
 
@@ -257,170 +339,10 @@ export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup
         <SplitFeeDialog
           players={activePlayers}
           busy={actions.sharedFee.isPending}
-          onSave={(input) => runAndClose(() => actions.sharedFee.mutateAsync(input), () => setOverlay(null))}
-          onClose={() => setOverlay(null)}
+          onSave={(input) => saveAndClose(() => actions.sharedFee.mutateAsync(input))}
+          onClose={closeOverlay}
         />
       )}
-
-      <div className="h-full overflow-hidden bg-[radial-gradient(circle_at_top_left,rgba(191,219,254,0.35),transparent_42%),linear-gradient(180deg,#eff6ff_0%,#f8fafc_48%,#ffffff_100%)]">
-        <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-3 pb-0 sm:px-6 sm:pt-4 sm:pb-0 lg:px-8">
-          <section className="relative isolate flex min-h-0 flex-1 flex-col overflow-hidden rounded-[28px] border border-sky-100 bg-white/92 shadow-[0_16px_36px_rgba(15,23,42,0.06)] backdrop-blur">
-            <div className="shrink-0 border-b border-sky-100 px-5 py-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-6 gap-y-1">
-                  <h1 className="text-lg font-semibold tracking-tight text-slate-900 lg:text-xl">Billing</h1>
-                  <dl className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-                    {stats.map((stat) => (
-                      <div key={stat.label} className="flex items-baseline gap-1.5">
-                        <dt className="text-xs font-medium text-slate-500">{stat.label}</dt>
-                        <dd className={`text-lg font-bold tabular-nums ${stat.className}`}>{stat.value}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-                <MoreMenu label="Billing tools" items={toolsMenuItems} className="relative shrink-0" />
-              </div>
-            </div>
-
-            <div className="z-20 shrink-0 border-b border-sky-100 bg-white/95 px-5 py-2 backdrop-blur">
-              <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
-                <div className="w-full overflow-x-auto pb-0.5 lg:w-auto lg:shrink-0 lg:pb-0 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                  <div className="inline-flex min-w-max items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50/80 p-1">
-                    {FILTERS.map(([key, label]) => {
-                      const isActive = filter === key;
-                      return (
-                        <button
-                          key={key}
-                          type="button"
-                          onClick={() => setFilter(key)}
-                          aria-pressed={isActive}
-                          className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium transition cursor-pointer ${
-                            isActive
-                              ? "border-slate-200 bg-white text-slate-900 shadow-sm"
-                              : "border-transparent bg-transparent text-slate-600 hover:border-slate-200/80 hover:bg-white/90 hover:text-slate-900"
-                          }`}
-                        >
-                          <span>{label}</span>
-                          <span
-                            className={`inline-flex min-w-6 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold ${
-                              isActive ? "bg-slate-100 text-slate-700" : "bg-white text-slate-500"
-                            }`}
-                          >
-                            {counts[key]}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex min-w-0 flex-1 gap-2">
-                  <div className="relative min-w-0 flex-1">
-                    <input
-                      type="text"
-                      value={search}
-                      onChange={(event) => setSearch(event.target.value)}
-                      aria-label="Search billing players"
-                      className="w-full rounded-xl border border-slate-200/80 bg-slate-50/80 px-4 py-2 pr-11 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 focus:border-sky-400"
-                      placeholder="Search players"
-                    />
-                    {search && (
-                      <button
-                        type="button"
-                        onClick={() => setSearch("")}
-                        className="absolute right-2.5 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-sm font-semibold text-slate-500 transition hover:bg-white hover:text-slate-700 cursor-pointer"
-                        aria-label="Clear player search"
-                      >
-                        X
-                      </button>
-                    )}
-                  </div>
-
-                  <select
-                    value={sort}
-                    onChange={(event) => setSort(event.target.value as RosterSort)}
-                    aria-label="Sort players"
-                    className="w-36 shrink-0 rounded-xl border border-slate-200/80 bg-slate-50/80 px-3 py-2 text-sm text-slate-800 outline-none transition focus:border-sky-400 sm:w-44"
-                  >
-                    <option value="highest-balance">Largest balance</option>
-                    <option value="most-games">Most games</option>
-                    <option value="largest-extra">Largest extras</option>
-                    <option value="name">Name A–Z</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Select-all line; turns into the bulk payment bar once someone is ticked. */}
-            {(visibleBulkRows.length > 0 || effectiveBulkIds.length > 0) && (
-              <div
-                className={`flex min-h-12 shrink-0 items-center gap-2 border-b py-1.5 pl-2.5 pr-4 transition-colors ${
-                  effectiveBulkIds.length > 0 ? "border-emerald-100 bg-emerald-50/70" : "border-slate-100 bg-white"
-                }`}
-              >
-                <label className="flex min-w-0 cursor-pointer items-center gap-2">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center">
-                    <input
-                      type="checkbox"
-                      checked={allVisibleBulkSelected}
-                      onChange={toggleVisibleBulk}
-                      disabled={visibleBulkRows.length === 0}
-                      aria-label="Select all unpaid"
-                      className="h-4 w-4 cursor-pointer rounded border-slate-300 text-sky-600 focus:ring-sky-500"
-                    />
-                  </span>
-                  {effectiveBulkIds.length === 0 ? (
-                    <span className="text-sm text-slate-500">Select all unpaid</span>
-                  ) : (
-                    <span className="truncate text-sm font-medium text-slate-700">
-                      {effectiveBulkIds.length} selected ·{" "}
-                      <span className="font-semibold text-emerald-700">{formatCurrency(selectedBulkTotal)}</span>
-                    </span>
-                  )}
-                </label>
-                {effectiveBulkIds.length > 0 && (
-                  <div className="ml-auto flex shrink-0 gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedBulkIds([])}
-                      aria-label="Clear selection"
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-700 cursor-pointer"
-                    >
-                      <svg className="h-4 w-4" viewBox="0 0 20 20" fill="none" aria-hidden="true">
-                        <path d="m5 5 10 10M15 5 5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-                      </svg>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentDialog({ kind: "bulk", rows: selectedBulkRows })}
-                      className="inline-flex min-h-9 items-center rounded-xl border border-emerald-600 bg-emerald-600 px-3.5 text-sm font-medium text-white transition hover:bg-emerald-700 cursor-pointer"
-                    >
-                      Mark {effectiveBulkIds.length} paid
-                    </button>
-                  </div>
-                )}
-              </div>
-            )}
-
-            <div className="app-scroll-safe-bottom relative min-h-0 flex-1 overflow-auto overscroll-contain">
-              <BillingRosterList
-                rows={visibleRows}
-                emptyText={
-                  rows.length === 0
-                    ? "No players yet. Charges show up here when players join."
-                    : "No players match this search or filter."
-                }
-                selectedIds={selectedBulkSet}
-                onToggleSelect={toggleBulk}
-                onMarkPaid={(row) => setPaymentDialog({ kind: "full", row })}
-                onPartialPayment={(row) => setPaymentDialog({ kind: "partial", row })}
-                onUndoPayment={(row) => setPaymentDialog({ kind: "undo", row })}
-                onAdjust={(row) => openAdjust(row.player.id)}
-              />
-            </div>
-          </section>
-        </div>
-      </div>
-    </div>
+    </>
   );
 }

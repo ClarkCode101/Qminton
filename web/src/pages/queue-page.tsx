@@ -7,6 +7,7 @@ import { Navbar } from "@/app/navbar";
 import { ConfirmActionModal } from "@/components/confirm-action-modal";
 import { FullScreenMessage } from "@/components/full-screen-message";
 import { LoadError } from "@/components/load-error";
+import { getBillingNav, type BillingOverlay } from "@/features/billing/billing-nav";
 import { BillingTab } from "@/features/billing/billing-tab";
 import { useBillingActions, useBillingPlayers, useLedger } from "@/features/billing/use-billing";
 import { getCourtsNav } from "@/features/courts/courts-nav";
@@ -83,6 +84,7 @@ export function QueuePage() {
     void queryClient.invalidateQueries({ queryKey: queueKeys.list, exact: true });
   });
   const courtsView = useCourtsView();
+  const [billingOverlay, setBillingOverlay] = useState<BillingOverlay | null>(null);
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [showRename, setShowRename] = useState(false);
 
@@ -296,16 +298,19 @@ export function QueuePage() {
         onTabChange={(tab) => {
           setActiveTab(tab);
           courtsView.closeList();
+          setBillingOverlay(null);
         }}
-        {...(activeTab === "courts" && queue.status === "live"
-          ? getCourtsNav({
-              view: courtsView,
-              matchLogTotal: historyQuery.data?.total ?? 0,
-              isResetting: resetMatchmaking.isPending,
-              onRenameQueue: () => setShowRename(true),
-              onShowResetMatchmaking: () => setShowResetDialog(true),
-            })
-          : {})}
+        {...(activeTab === "billing"
+          ? getBillingNav({ onOpen: setBillingOverlay, onRenameQueue: () => setShowRename(true) })
+          : queue.status === "live"
+            ? getCourtsNav({
+                view: courtsView,
+                matchLogTotal: historyQuery.data?.total ?? 0,
+                isResetting: resetMatchmaking.isPending,
+                onRenameQueue: () => setShowRename(true),
+                onShowResetMatchmaking: () => setShowResetDialog(true),
+              })
+            : {})}
       />
 
       {/* Planned session: sign-ups first; the courts appear after "Start session". */}
@@ -357,6 +362,8 @@ export function QueuePage() {
             ledger={ledgerQuery.data}
             actions={billingActions}
             onSaveBillingSetup={saveBillingSetup}
+            overlay={billingOverlay}
+            onOverlay={setBillingOverlay}
           />
         ))}
     </div>

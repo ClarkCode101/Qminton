@@ -116,66 +116,105 @@ describe("Billing tab", () => {
     }
   });
 
+  const register = () => within(screen.getByRole("complementary", { name: "Cash register" }));
+  const openBill = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Open ${name}'s bill`) }));
+
   it("shows the totals and keeps a removed player's debt (old bug #2)", async () => {
     await openBilling();
 
-    expect(screen.getByText("To collect").nextElementSibling).toHaveTextContent("₱200");
-    expect(screen.getByText("Collected").nextElementSibling).toHaveTextContent("₱100");
-    expect(screen.getByText("Total billed").nextElementSibling).toHaveTextContent("₱300");
+    expect(register().getByText("Still to collect").nextElementSibling).toHaveTextContent("₱200");
+    expect(register().getByText("Collected").nextElementSibling).toHaveTextContent("₱100");
+    expect(register().getByText("Total billed").nextElementSibling).toHaveTextContent("₱300");
+    expect(register().getByText("Cash").nextElementSibling).toHaveTextContent("₱100");
+    expect(register().getByText("1 of 3 players paid")).toBeInTheDocument();
+    // Nobody is picked: no payment keys.
+    expect(register().queryByRole("button", { name: "Mark paid" })).not.toBeInTheDocument();
 
-    const unpaid = screen.getByRole("region", { name: "Unpaid" });
-    expect(within(unpaid).getByText("Gone")).toBeInTheDocument();
-    expect(within(unpaid).getByText("Removed")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Paid" })).getByText("Ben")).toBeInTheDocument();
+    // Unpaid first, then paid; every balance once.
+    const names = screen.getAllByRole("button", { name: /'s bill, / }).map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Open Ana's bill, ₱100", "Open Gone's bill, ₱100", "Open Ben's bill, ₱0"]);
+    expect(within(screen.getByRole("button", { name: /Gone's bill/ })).getByText("Removed")).toBeInTheDocument();
+    expect(within(screen.getByRole("button", { name: /Ben's bill/ })).getByText("Paid")).toBeInTheDocument();
   });
 
   it("marks a player paid with method and reference", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Mark Ana paid" }));
-    const dialog = screen.getByRole("dialog", { name: "Confirm payment" });
-    expect(within(dialog).getByText("Mark Ana as paid for ₱100?")).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText("Payment method"), { target: { value: "gcash" } });
-    fireEvent.change(within(dialog).getByLabelText("Reference"), { target: { value: " 12345 " } });
+    openBill("Ana");
+    expect(register().getByText("To pay").nextElementSibling).toHaveTextContent("₱100");
+    // No reference field for cash.
+    expect(register().queryByLabelText("Reference")).not.toBeInTheDocument();
+    fireEvent.click(register().getByRole("radio", { name: "GCash" }));
+    fireEvent.change(register().getByLabelText("Reference"), { target: { value: " 12345 " } });
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Confirm payment" }));
+      fireEvent.click(register().getByRole("button", { name: "Mark paid" }));
     });
 
     expect(recordPayment).toHaveBeenCalledWith("q1", { playerId: 1, paymentMethod: "gcash", paymentReference: "12345" });
     expect(await screen.findByText("Player marked as paid")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog", { name: "Confirm payment" })).not.toBeInTheDocument();
+    // The keys are back to cash for the next one.
+    expect(register().getByRole("radio", { name: "Cash" })).toBeChecked();
   });
 
-  it("keeps the dialog open with the database message when saving fails", async () => {
+  it("does not take a second payment until the new balance is loaded", async () => {
+    await openBilling();
+
+    openBill("Ana");
+    await act(async () => {
+      fireEvent.click(register().getByRole("button", { name: "Mark paid" }));
+    });
+    // The reload still shows the old balance here.
+    expect(register().getByRole("button", { name: "Saving..." })).toBeDisabled();
+    fireEvent.click(register().getByRole("button", { name: "Saving..." }));
+    expect(recordPayment).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows Paid and the next unpaid player once the new balance is in", async () => {
+    await openBilling();
+
+    openBill("Ana");
+    vi.mocked(listLedger).mockResolvedValue([...ledger, charge(5, 1, "Ana", 100, "payment")]);
+    await act(async () => {
+      fireEvent.click(register().getByRole("button", { name: "Mark paid" }));
+    });
+    expect(await register().findByText("Paid")).toBeInTheDocument();
+    fireEvent.click(register().getByRole("button", { name: "Next unpaid player" }));
+    expect(register().getByRole("heading", { name: "Gone" })).toBeInTheDocument();
+  });
+
+  it("keeps the bill open with the database message when saving fails", async () => {
     vi.mocked(recordPayment).mockRejectedValue({ code: "P0001", message: "Player has no unpaid balance" });
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Mark Ana paid" }));
+    openBill("Ana");
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Confirm payment" }));
+      fireEvent.click(register().getByRole("button", { name: "Mark paid" }));
     });
 
     expect(await screen.findByText("Player has no unpaid balance")).toBeInTheDocument();
-    expect(screen.getByRole("dialog", { name: "Confirm payment" })).toBeInTheDocument();
+    expect(register().getByRole("button", { name: "Mark paid" })).toBeEnabled();
   });
 
   it("records a partial payment and refuses more than the balance", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show billing details for Ana" }));
-    fireEvent.click(screen.getByRole("button", { name: "Partial payment for Ana" }));
-    const dialog = screen.getByRole("dialog", { name: "Partial payment" });
-    const amount = within(dialog).getByLabelText(/Partial payment amount/);
-    const save = within(dialog).getByRole("button", { name: "Save partial payment" });
+    openBill("Ana");
+    fireEvent.click(register().getByRole("button", { name: "Partial" }));
+    const press = (...keys: string[]) => {
+      for (const key of keys) fireEvent.click(register().getByRole("button", { name: key }));
+    };
 
-    fireEvent.change(amount, { target: { value: "150" } });
-    expect(within(dialog).getByText("Payment amount exceeds remaining balance")).toBeInTheDocument();
-    expect(save).toBeDisabled();
+    expect(register().getByRole("button", { name: "Save ₱0" })).toBeDisabled();
+    press("1", "5", "0");
+    expect(register().getByText("Up to ₱100")).toBeInTheDocument();
+    expect(register().getByRole("button", { name: "Save ₱150" })).toBeDisabled();
 
-    fireEvent.change(amount, { target: { value: "40" } });
-    expect(within(dialog).getByText("Remaining after payment: ₱60")).toBeInTheDocument();
+    press("Clear", "4");
+    // The computer's keys work too.
+    fireEvent.keyDown(document.body, { key: "0" });
+    expect(register().getByText("₱60 left after")).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(save);
+      fireEvent.click(register().getByRole("button", { name: "Save ₱40" }));
     });
     expect(recordPayment).toHaveBeenCalledWith("q1", {
       playerId: 1,
@@ -189,8 +228,8 @@ describe("Billing tab", () => {
   it("undoes the latest payment after confirming", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show billing details for Ben" }));
-    fireEvent.click(screen.getByRole("button", { name: "Undo Ben's last payment" }));
+    openBill("Ben");
+    fireEvent.click(register().getByRole("button", { name: "Undo Ben's last payment" }));
     const dialog = screen.getByRole("dialog", { name: "Undo payment" });
     expect(within(dialog).getByText("Restore Ben's unpaid balance for ₱100?")).toBeInTheDocument();
     await act(async () => {
@@ -199,31 +238,66 @@ describe("Billing tab", () => {
 
     expect(reverseLatestPayment).toHaveBeenCalledWith("q1", 2);
     expect(await screen.findByText("Payment reverted")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Undo payment" })).not.toBeInTheDocument();
   });
 
   it("marks several players paid at once", async () => {
     await openBilling();
 
-    // The bulk bar only shows its buttons once someone is ticked.
-    expect(screen.queryByRole("button", { name: /^Mark d+ paid$/ })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all unpaid" }));
-    expect(screen.getByText(/2 selected/)).toHaveTextContent("2 selected · ₱200");
-    fireEvent.click(screen.getByRole("button", { name: "Mark 2 paid" }));
-    const dialog = screen.getByRole("dialog", { name: "Confirm bulk payment" });
-    expect(within(dialog).getByText("Mark 2 selected players as paid for ₱200?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Pay several" }));
+    expect(screen.getByRole("button", { name: /^Select Ben/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    expect(register().getByRole("heading", { name: "2 players" })).toBeInTheDocument();
+    expect(register().getByText("To pay").nextElementSibling).toHaveTextContent("₱200");
+    // Untick one and tick it again.
+    fireEvent.click(screen.getByRole("button", { name: /^Select Ana/ }));
+    expect(register().getByRole("heading", { name: "1 player" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Select Ana/ }));
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Confirm bulk payment" }));
+      fireEvent.click(register().getByRole("button", { name: "Mark 2 paid" }));
     });
 
     expect(recordBulkPayment).toHaveBeenCalledWith("q1", { playerIds: [1, 3], paymentMethod: "cash", paymentReference: undefined });
     expect(await screen.findByText("Marked 2 players as paid")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Pay several" })).toBeInTheDocument();
+  });
+
+  it("finds, filters and sorts players", async () => {
+    vi.mocked(listBillingPlayers).mockResolvedValue([makePlayer(1, "Ana"), makePlayer(2, "Ben"), makePlayer(4, "Abe")]);
+    vi.mocked(listLedger).mockResolvedValue([charge(1, 1, "Ana", 100), charge(2, 2, "Ben", 150), charge(3, 4, "Abe", 50)]);
+    await openBilling();
+    const names = () => screen.getAllByRole("button", { name: /'s bill, / }).map((button) => button.getAttribute("aria-label")?.split(" ")[1]);
+
+    expect(names()).toEqual(["Ben's", "Ana's", "Abe's"]);
+    fireEvent.click(screen.getByRole("button", { name: "Sort players: Largest balance" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Name A–Z" }));
+    expect(names()).toEqual(["Abe's", "Ana's", "Ben's"]);
+
+    fireEvent.change(screen.getByLabelText("Search billing players"), { target: { value: "be" } });
+    expect(await screen.findByRole("button", { name: /Abe's bill/ })).toBeInTheDocument();
+    expect(names()).toEqual(["Abe's", "Ben's"]);
+    fireEvent.click(screen.getByRole("button", { name: "Clear player search" }));
+    fireEvent.click(screen.getByRole("button", { name: "Paid 0" }));
+    expect(screen.getByText("No players match this search or filter.")).toBeInTheDocument();
+  });
+
+  it("Escape puts the bill away, but closes a dialog first", async () => {
+    await openBilling();
+
+    openBill("Ben");
+    fireEvent.click(register().getByRole("button", { name: "Undo Ben's last payment" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(register().getByRole("heading", { name: "Ben" })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(register().getByRole("heading", { name: "Collected so far" })).toBeInTheDocument();
   });
 
   it("refunds one player with the Charge / Refund switch (no minus sign)", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Billing tools" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Charge or refund" }));
+    fireEvent.click(screen.getByRole("button", { name: "More: open shortcuts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Charge or refund" }));
     const dialog = screen.getByRole("dialog", { name: "Charge or refund" });
 
     // Nobody is picked at first; the button says what is missing.
@@ -247,11 +321,11 @@ describe("Billing tab", () => {
     expect(screen.queryByRole("dialog", { name: "Charge or refund" })).not.toBeInTheDocument();
   });
 
-  it("opens Charge or refund from a player's row with that player picked", async () => {
+  it("opens Charge or refund from a player's bill with that player picked", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Show billing details for Ben" }));
-    fireEvent.click(screen.getByRole("button", { name: "Charge or refund Ben" }));
+    openBill("Ben");
+    fireEvent.click(register().getByRole("button", { name: "Charge or refund Ben" }));
     const dialog = screen.getByRole("dialog", { name: "Charge or refund" });
     fireEvent.change(within(dialog).getByLabelText("Amount"), { target: { value: "35" } });
     fireEvent.change(within(dialog).getByLabelText("Reason"), { target: { value: "Drinks" } });
@@ -265,8 +339,7 @@ describe("Billing tab", () => {
   it("splits a fee among the picked players", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Billing tools" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Split a fee" }));
+    fireEvent.click(screen.getByRole("button", { name: "Split a fee" }));
     const dialog = screen.getByRole("dialog", { name: "Split a fee" });
 
     fireEvent.change(within(dialog).getByLabelText("Total amount"), { target: { value: "101" } });
@@ -286,8 +359,7 @@ describe("Billing tab", () => {
   it("searches the payment activity", async () => {
     await openBilling();
 
-    fireEvent.click(screen.getByRole("button", { name: "Billing tools" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: /Payment activity/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Payment activity" }));
     const dialog = screen.getByRole("dialog", { name: "Payment activity" });
     expect(within(dialog).getByText("4 records")).toBeInTheDocument();
 

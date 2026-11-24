@@ -550,6 +550,23 @@ Frontend only, no SQL; same rules, hooks and dialogs. Owner approved HTML mockup
 - Checked 1850, 1510×720 (owner's zoomed screen), 1280, 1180, 1024, 820, 390, 844×390, long names, singles, 1–6 courts.
   Tests: 233. **Next:** Billing, planned session, landing and the dialogs in the same look.
 
+### 🧪 Billing tab: cash register redesign (owner, 2026-11-24; committed, owner pushes and tests)
+Frontend only, no SQL; same RPCs and rules. Owner approved billing mockup 3 (1 = record book, too wide; 2 = list with a
+popup register; 3 = list + register beside it, machine on top and the receipt hanging below).
+- `billing.module.css`, `billing-toolbar.tsx` (gold plate, brass search, sort key with a menu, Pay several),
+  `billing-roster-list.tsx` (clipboard, divider tabs, 2 columns, one balance per player, unpaid → partial → paid),
+  `cash-register.tsx`, `billing-nav.tsx` (navbar: Payments, Split fee, Prices; More: Charge or refund, Rename queue).
+- Tap a player → bill on the receipt, payment keys drop out of the machine → **Mark paid** (no confirm dialog; the bill is
+  the confirmation) → "Paid" stamp → **Next unpaid player**. **Partial** = number pad (computer number keys work too).
+  **Pay several** = tick players → one Mark N paid. Undo still asks first. Reference field only for non-cash.
+- After a payment saved, the keys stay locked until the reloaded ledger arrives (max 8 s), so a double tap can't pay a
+  partly-paid balance twice. The database also refuses paying more than the balance.
+- Nobody picked: "Still to collect" on the screen; receipt = collected per method (`getCollectedByMethod`, undone payments
+  left out), Collected, Total billed, Share, CSV. Up to 900px wide the register slides up from the bottom.
+- Removed: full / partial / bulk payment dialogs, `payment-details-fields.tsx`, the Billing tools "⋯".
+- Not restyled yet: Payment activity, Split a fee, Billing setup, Charge or refund, Undo dialog (old look).
+- Checked at 1850, 1510×720, 1280, 1180, 1024, 820, 390, 844×390, long names, empty queue. Tests: 239.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

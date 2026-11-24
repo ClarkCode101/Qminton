@@ -61,6 +61,8 @@ export interface RosterRow {
   billedTotal: number;
   paymentTotal: number;
   outstandingBalance: number;
+  // Payments that were not undone, oldest first (for the receipt).
+  payments: LedgerEntry[];
   // The payment "Undo" would reverse (0 when there is none).
   latestReversiblePaymentAmount: number;
   latestPaymentMethod: PaymentMethod | null;
@@ -68,8 +70,8 @@ export interface RosterRow {
 }
 
 // Old stack rule: walk payments oldest first; a payment is pushed, an undo
-// (negative payment) pops the last one. The top is what "Undo" reverses next.
-export function getLatestReversiblePayment(entries: LedgerEntry[], playerId: number): LedgerEntry | null {
+// (negative payment) pops the last one. What is left are the payments that count.
+export function getOpenPayments(entries: LedgerEntry[], playerId: number): LedgerEntry[] {
   const open: LedgerEntry[] = [];
   const payments = entries
     .filter((entry) => entry.player_id === playerId && entry.entry_type === "payment")
@@ -78,7 +80,12 @@ export function getLatestReversiblePayment(entries: LedgerEntry[], playerId: num
     if (entry.amount > 0) open.push(entry);
     else if (entry.amount < 0) open.pop();
   }
-  return open.at(-1) ?? null;
+  return open;
+}
+
+// What "Undo" reverses next.
+export function getLatestReversiblePayment(entries: LedgerEntry[], playerId: number): LedgerEntry | null {
+  return getOpenPayments(entries, playerId).at(-1) ?? null;
 }
 
 // One row per player. Removed players are kept only if they have a billing record.
@@ -101,7 +108,8 @@ export function buildRosterRows(players: Player[], ledger: LedgerEntry[]): Roste
       const extras = sum("adjustment");
       const paymentTotal = sum("payment");
       const billedTotal = courtFeeTotal + shuttleTotal + extras;
-      const latest = getLatestReversiblePayment(entries, player.id);
+      const payments = getOpenPayments(entries, player.id);
+      const latest = payments.at(-1);
 
       return {
         player,
@@ -113,6 +121,7 @@ export function buildRosterRows(players: Player[], ledger: LedgerEntry[]): Roste
         billedTotal,
         paymentTotal,
         outstandingBalance: billedTotal - paymentTotal,
+        payments,
         latestReversiblePaymentAmount: latest?.amount ?? 0,
         latestPaymentMethod: latest?.payment_method ?? null,
         latestPaymentReference: latest?.payment_reference ?? null,
@@ -124,6 +133,25 @@ export function getRosterGroup(row: RosterRow): RosterGroup {
   if (row.outstandingBalance > 0 && row.paymentTotal > 0) return "partial";
   if (row.outstandingBalance > 0) return "unpaid";
   return "paid";
+}
+
+const GROUP_ORDER: Record<RosterGroup, number> = { unpaid: 0, partial: 1, paid: 2 };
+
+// Unpaid first, then partial, then paid; inside each group the chosen sort stays.
+export function groupUnpaidFirst(rows: RosterRow[]): RosterRow[] {
+  return [...rows].sort((left, right) => GROUP_ORDER[getRosterGroup(left)] - GROUP_ORDER[getRosterGroup(right)]);
+}
+
+// Money collected per payment method (payments that were not undone), in the
+// order of the method keys; null = recorded without a method.
+export function getCollectedByMethod(rows: RosterRow[]): { method: PaymentMethod | null; amount: number }[] {
+  const totals = new Map<PaymentMethod | null, number>();
+  for (const payment of rows.flatMap((row) => row.payments)) {
+    totals.set(payment.payment_method, (totals.get(payment.payment_method) ?? 0) + payment.amount);
+  }
+  return [...PAYMENT_METHOD_OPTIONS.map((option) => option.value), null]
+    .map((method) => ({ method, amount: totals.get(method) ?? 0 }))
+    .filter(({ amount }) => amount !== 0);
 }
 
 function matchesFilter(row: RosterRow, filter: RosterFilter): boolean {
