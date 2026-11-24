@@ -1,0 +1,68 @@
+/*
+ * Shared skeuomorphic pieces (owner's design, 2026-11-24). A gym: plank floor,
+ * keys that press in, a gold name plate. CSS module = these names can't affect
+ * screens that don't use them. Fonts: skeu-fonts.css.
+ */
+.floor {
+  --skeu-font: "Archivo Variable", "Segoe UI", sans-serif;
+  --ink: #1e2733;
+  --soft: #535e6b;
+  color: var(--ink);
+  font-family: var(--skeu-font);
+  background:
+    radial-gradient(75vw 65vh at 45% 25%, rgba(255, 255, 255, 0.3), transparent 70%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='288'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.004 .17' numOctaves='3' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45  0 0 0 0 .27  0 0 0 0 .09  0 0 0 .95 -.38'/%3E%3C/filter%3E%3Crect width='1200' height='288' fill='%23e0c191'/%3E%3Crect width='500' height='72' fill='%23e5c99c'/%3E%3Crect x='220' y='72' width='640' height='72' fill='%23dcbb89'/%3E%3Crect x='700' y='144' width='500' height='72' fill='%23e4c798'/%3E%3Crect x='380' y='216' width='620' height='72' fill='%23ddbd8b'/%3E%3Crect width='1200' height='288' filter='url(%23w)' opacity='.5'/%3E%3Cpath d='M0 .5H1200M0 72.5H1200M0 144.5H1200M0 216.5H1200M500.5 0V72M220.5 72V144M860.5 72V144M700.5 144V216M380.5 216V288M1000.5 216V288' stroke='%237d5327' stroke-opacity='.36'/%3E%3C/svg%3E");
+}
+
+/* ---------- keys (buttons that press in) ---------- */
+.key {
+  height: 46px; padding: 0 18px; border-radius: 11px; font-weight: 700; white-space: nowrap; color: var(--ink, #1e2733); background: linear-gradient(#fff, #f3f1eb);
+  box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #cbbfa6, 0 3px 0 1px #ab9874, 0 6px 8px rgba(60, 35, 5, 0.22);
+  transition: transform 0.07s, box-shadow 0.07s;
+}
+.key:hover { background: #fff; }
+.key:active:not(:disabled) { transform: translateY(3px); box-shadow: inset 0 2px 3px rgba(60, 50, 30, 0.18), 0 0 0 1px #cbbfa6; }
+.key:disabled { cursor: not-allowed; transform: translateY(3px); color: #fff; background: #6d6552; box-shadow: inset 0 2px 4px rgba(40, 25, 5, 0.45); }
+.key:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+
+.blue { color: #fff; background: linear-gradient(#3c7cf6, #2563eb 60%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 3px 0 1px #1a46ab, 0 7px 10px rgba(20, 50, 130, 0.28); }
+.blue:hover:not(:disabled) { background: #3474f2; }
+.blue:active:not(:disabled) { box-shadow: inset 0 2px 4px rgba(8, 28, 90, 0.45), 0 0 0 1px #1a46ab; }
+
+.gold { color: #3f2a00; background: linear-gradient(#ffdb73, #f7b92f 60%, #eba91b); text-shadow: 0 1px 0 rgba(255, 240, 190, 0.8); box-shadow: inset 0 1.5px 0 rgba(255, 250, 225, 0.9), 0 4px 0 #a86f05, 0 5px 0 1px #5e3d00, 0 8px 9px rgba(0, 25, 10, 0.4); }
+.gold:hover:not(:disabled) { background: linear-gradient(#ffe28c, #fbc544 60%, #efb12a); }
+.gold:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 2px 4px rgba(90, 55, 0, 0.45), 0 1px 0 1px #5e3d00; }
+/* Not usable yet: a quiet recess in the mat, so only usable gold catches the eye. */
+.gold:disabled { color: rgba(255, 255, 255, 0.85); text-shadow: none; background: rgba(5, 48, 25, 0.45); box-shadow: inset 0 2px 4px rgba(0, 30, 12, 0.55); }
+.gold:focus-visible { outline-color: #fff; }
+
+/* ---------- gold plate ---------- */
+.plate {
+  min-width: 0; padding: 7px 24px 8px 20px; border-radius: 6px; color: #33240a; text-shadow: 0 1px 0 rgba(255, 245, 205, 0.85);
+  background: linear-gradient(100deg, #c9a24e, #f4dfa2 30%, #d4b062 55%, #f0d796 80%, #bd9440);
+  box-shadow: inset 0 1px 0 rgba(255, 250, 220, 0.95), inset 0 -2px 1px rgba(110, 75, 5, 0.45), 0 1px 0 #8c6a22, 0 4px 7px rgba(60, 28, 0, 0.45);
+}
+.plate h1 { overflow: hidden; font-size: 24px; line-height: 1.15; font-weight: 850; letter-spacing: -0.018em; text-overflow: ellipsis; white-space: nowrap; }
+.plate p { font-size: 14px; line-height: 1.35; font-weight: 600; white-space: nowrap; }
+
+/* ---------- switch ---------- */
+.lever { display: flex; align-items: center; gap: 10px; height: 46px; font-weight: 700; white-space: nowrap; color: #2c1c06; text-shadow: 0 1px 0 rgba(255, 245, 220, 0.7); border-radius: 10px; }
+.lever i { position: relative; flex: none; width: 52px; height: 30px; border-radius: 16px; background: #8b7650; box-shadow: inset 0 2px 4px rgba(50, 30, 5, 0.6), 0 1px 0 rgba(255, 255, 255, 0.6); transition: background 0.15s; }
+.lever i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: linear-gradient(#fff, #e7e4dc); box-shadow: 0 2px 4px rgba(40, 30, 10, 0.45); transition: left 0.15s; }
+.lever[aria-checked="true"] i { background: #2f9560; }
+.lever[aria-checked="true"] i::after { left: 25px; }
+.lever:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+
+@media (max-width: 1230px) {
+  .plate { padding: 7px 16px 8px; }
+  .plate h1 { font-size: 20px; }
+  .plate p { font-size: 13px; line-height: 1.2; white-space: normal; text-wrap: balance; }
+  .lever span { font-size: 15px; }
+}
+@media (max-width: 1099px) {
+  .plate h1 { font-size: 23px; }
+  .plate p { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .key, .lever i, .lever i::after { transition: none; }
+}

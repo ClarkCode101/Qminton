@@ -25,6 +25,8 @@ export const SKILL_DOT: Record<SkillLevel, string> = {
   intermediate: "bg-sky-500",
   advance: "bg-blue-700",
 };
+// The same three as plain colors, for name tags and dots drawn in CSS.
+export const SKILL_COLOR: Record<SkillLevel, string> = { beginner: "#7dd3fc", intermediate: "#0ea5e9", advance: "#1d4ed8" };
 export const SKILL_AVATAR: Record<SkillLevel, string> = {
   beginner: "bg-sky-200 text-sky-900",
   intermediate: "bg-sky-500 text-white",

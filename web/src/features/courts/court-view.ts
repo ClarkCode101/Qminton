@@ -1,10 +1,19 @@
+import type { SkillLevel } from "@/services/players";
+
+// Skill is for the organizer's name tags; the public display doesn't get it.
+export interface CourtPlayer {
+  id: number;
+  name: string;
+  skill?: SkillLevel;
+}
+
 // What one court card needs. Courts are numbered 1..court_count; a court is
 // "occupied" when a started match is on it (see the step-2 schema notes).
 export interface CourtView {
   courtNo: number;
   status: "available" | "occupied";
-  team1: { id: number; name: string }[];
-  team2: { id: number; name: string }[];
+  team1: CourtPlayer[];
+  team2: CourtPlayer[];
   // Real timestamp (old bug #3: "03:15 PM" strings broke across midnight/timezones).
   startedAt: string | null;
 }
@@ -36,10 +45,3 @@ export function formatElapsed(startedAt: string | null, now: number): string {
 // The win buttons unlock this long after a game starts, so a stray tap can't
 // end a game that has only just begun ("No result" always works).
 export const RESULT_UNLOCK_MS = 60_000;
-
-// Court cards (and the Up Next cards under them) per row. With 1–2 courts the
-// cards get 2 wide columns instead of 3 narrow ones (owner, 2026-10-30).
-// Container queries: they follow the space the courts get, not the screen.
-export function courtGridColumns(courtCount: number): string {
-  return courtCount <= 2 ? "grid-cols-1 @lg:grid-cols-2" : "grid-cols-1 @lg:grid-cols-2 @3xl:grid-cols-3";
-}

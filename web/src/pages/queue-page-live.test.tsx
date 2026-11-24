@@ -52,7 +52,7 @@ describe("queue page loading and live updates", () => {
 
   it("loads billing data only when its tab opens", async () => {
     renderApp(routes, "/queue/q1");
-    await screen.findByRole("button", { name: "More court actions" });
+    await screen.findByRole("button", { name: "More: open shortcuts" });
     // Up Next stays on screen (empty) so the layout doesn't jump.
     expect(screen.getByRole("region", { name: "Up Next" })).toHaveTextContent("No matches waiting.");
     expect(listLedger).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe("queue page loading and live updates", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       renderApp(routes, "/queue/q1");
-      await screen.findByRole("button", { name: "More court actions" });
+      await screen.findByRole("button", { name: "More: open shortcuts" });
       expect(getQueue).toHaveBeenCalledTimes(1);
 
       // Version 7 is already on screen (e.g. our own change): no reload.

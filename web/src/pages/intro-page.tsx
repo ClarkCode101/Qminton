@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router";
 
 import { QmintonMark } from "@/components/qminton-logo";
+import "@/components/skeu-fonts.css";
 import { BillReceipt, QrStand, SignUpClipboard, WallDisplay } from "@/features/intro/feature-objects";
 import { NetDivider, Racket, Shuttlecock } from "@/features/intro/gear";
-import "@/features/intro/intro-fonts.css";
 import styles from "@/features/intro/intro.module.css";
 import { LoginBoard } from "@/features/intro/login-board";
 import { QueueBoard } from "@/features/intro/queue-board";

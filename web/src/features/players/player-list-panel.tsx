@@ -10,47 +10,24 @@ interface Props {
   onRemove: (player: Player) => void;
   onTogglePause: (player: Player) => void;
   onMoveToBottom: (player: Player) => void;
-  // Expanded view only: after Add Player (the close button).
+  // After Add Player (the close button).
   headerActions?: ReactNode;
-  // Sidebar only: buttons next to Add Player (Expand / Hide).
-  viewActions?: ReactNode;
-  presentation?: "sidebar" | "expanded";
 }
 
 const addButtonClass =
   "h-10 items-center justify-center rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer";
 
-// The Players panel: header, search, status filter chips (with counts) and
-// the player list (ported from the old QueueCard). "sidebar" = next to the
-// courts, "expanded" = the big overlay.
-export function PlayerListPanel({
-  players,
-  onAdd,
-  onRemove,
-  onTogglePause,
-  onMoveToBottom,
-  headerActions,
-  viewActions,
-  presentation = "sidebar",
-}: Props) {
-  const [openPlayerId, setOpenPlayerId] = useState<number | null>(null);
+// "Expand players": everyone in a table, with search and status filter chips
+// (ported from the old QueueCard). The list next to the courts is
+// player-clipboard.tsx.
+export function PlayerListPanel({ players, onAdd, onRemove, onTogglePause, onMoveToBottom, headerActions }: Props) {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<PlayerFilter>("all");
-  const isExpanded = presentation === "expanded";
 
   const visibleEntries = getVisiblePlayers(players, searchQuery, filter);
   const counts = countPlayersByFilter(players);
   const filterLabel = FILTER_OPTIONS.find((option) => option.value === filter)?.label ?? "All";
   const trimmedSearch = searchQuery.trim();
-
-  const changeSearch = (value: string) => {
-    setSearchQuery(value);
-    setOpenPlayerId(null);
-  };
-  const changeFilter = (value: PlayerFilter) => {
-    setFilter(value);
-    setOpenPlayerId(null);
-  };
 
   return (
     <div className="flex h-full flex-col overflow-hidden rounded-xl border border-sky-200 bg-white shadow-sm">
@@ -62,26 +39,13 @@ export function PlayerListPanel({
               {players.length} player{players.length !== 1 ? "s" : ""}
             </p>
           </div>
-          {isExpanded && (
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={onAdd} className={`${addButtonClass} hidden md:inline-flex`}>
-                Add Player
-              </button>
-              {headerActions}
-            </div>
-          )}
-        </div>
-
-        {/* Sidebar: Add Player + Expand + Hide in one row of 40px buttons, easy to hit on a tablet.
-            (Phones have Add Player above the courts instead.) */}
-        {!isExpanded && (
-          <div className="mt-3 flex gap-2">
-            <button type="button" onClick={onAdd} className={`${addButtonClass} hidden flex-1 md:inline-flex`}>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={onAdd} className={`${addButtonClass} inline-flex`}>
               Add Player
             </button>
-            {viewActions}
+            {headerActions}
           </div>
-        )}
+        </div>
 
         {players.length > 0 && (
           <>
@@ -96,14 +60,14 @@ export function PlayerListPanel({
               <input
                 type="text"
                 value={searchQuery}
-                onChange={(event) => changeSearch(event.target.value)}
+                onChange={(event) => setSearchQuery(event.target.value)}
                 placeholder="Search players"
                 className="h-10 w-full rounded-xl bg-transparent pl-9 pr-10 text-sm text-slate-700 outline-none placeholder:text-slate-500"
               />
               {searchQuery.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => changeSearch("")}
+                  onClick={() => setSearchQuery("")}
                   className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
                   aria-label="Clear player search"
                 >
@@ -115,38 +79,34 @@ export function PlayerListPanel({
               )}
             </label>
 
-            {/* Status filter (one tap, with counts): only in the expanded view. The
-                sidebar list is already sorted by status (Ready first) and every row
-                shows its status, so the chips there only took room (owner's choice). */}
-            {isExpanded && (
-              <div role="group" aria-label="Filter players by status" className="mt-3 flex flex-wrap gap-2">
-                {FILTER_OPTIONS.map((option) => {
-                  const isActive = filter === option.value;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => changeFilter(option.value)}
-                      aria-pressed={isActive}
-                      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                        isActive
-                          ? "border-sky-200 bg-sky-50 text-sky-700"
-                          : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700"
+            {/* Status filter: one tap, with counts. */}
+            <div role="group" aria-label="Filter players by status" className="mt-3 flex flex-wrap gap-2">
+              {FILTER_OPTIONS.map((option) => {
+                const isActive = filter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => setFilter(option.value)}
+                    aria-pressed={isActive}
+                    className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                      isActive
+                        ? "border-sky-200 bg-sky-50 text-sky-700"
+                        : "border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700"
+                    }`}
+                  >
+                    <span>{option.label}</span>
+                    <span
+                      className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
+                        isActive ? "bg-white text-sky-700" : "bg-slate-100 text-slate-600"
                       }`}
                     >
-                      <span>{option.label}</span>
-                      <span
-                        className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ${
-                          isActive ? "bg-white text-sky-700" : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {counts[option.value]}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            )}
+                      {counts[option.value]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </>
         )}
       </div>
@@ -155,38 +115,31 @@ export function PlayerListPanel({
         <div className="flex flex-1 items-center justify-center text-sm text-slate-500">No players yet</div>
       ) : (
         <div
-          className={`min-h-0 flex-1 overflow-y-auto bg-slate-50/80 [scrollbar-color:var(--color-slate-300)_transparent] [scrollbar-width:thin] ${
-            isExpanded ? "p-3" : "p-2"
-          }`}
+          className="min-h-0 flex-1 overflow-y-auto bg-slate-50/80 p-3 [scrollbar-color:var(--color-slate-300)_transparent] [scrollbar-width:thin]"
         >
           {visibleEntries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-sky-200 bg-white px-4 py-8 text-center text-sm text-slate-500 shadow-sm">
               No players match {trimmedSearch.length > 0 ? `"${trimmedSearch}"` : filterLabel.toLowerCase()}.
             </div>
           ) : (
-            <section className={isExpanded ? "overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm" : ""}>
-              {isExpanded && (
-                <div
-                  aria-hidden="true"
-                  className={`${EXPANDED_ROW_GRID} hidden border-b border-slate-100 bg-slate-50/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 lg:grid`}
-                >
-                  <span>#</span>
-                  <span>Player</span>
-                  <span>Status</span>
-                  <span>Skill</span>
-                  <span>Games</span>
-                  <span className="text-right">Actions</span>
-                </div>
-              )}
-              <div className={isExpanded ? "divide-y divide-slate-100" : "grid grid-cols-1 gap-1.5"}>
+            <section className="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-sm">
+              <div
+                aria-hidden="true"
+                className={`${EXPANDED_ROW_GRID} hidden border-b border-slate-100 bg-slate-50/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500 lg:grid`}
+              >
+                <span>#</span>
+                <span>Player</span>
+                <span>Status</span>
+                <span>Skill</span>
+                <span>Games</span>
+                <span className="text-right">Actions</span>
+              </div>
+              <div className="divide-y divide-slate-100">
                 {visibleEntries.map(({ player, status }) => (
                   <PlayerCard
                     key={player.id}
                     player={player}
                     status={status}
-                    presentation={presentation}
-                    isOpen={openPlayerId === player.id}
-                    onToggleOpen={() => setOpenPlayerId((current) => (current === player.id ? null : player.id))}
                     onRemove={onRemove}
                     onTogglePause={onTogglePause}
                     onMoveToBottom={onMoveToBottom}

@@ -4,10 +4,7 @@ import { FlipClock } from "@/features/intro/flip-clock";
 import styles from "@/features/intro/intro.module.css";
 import { describeMatch, type SamplePlayer, type SampleSession } from "@/features/intro/sample-session";
 import { WoodBoard } from "@/features/intro/wood-board";
-import type { SkillLevel } from "@/services/players";
-
-// Same colors as the app's skill dots (SKILL_DOT: sky-300 / sky-500 / blue-700).
-const TAG_COLOR: Record<SkillLevel, string> = { beginner: "#7dd3fc", intermediate: "#0ea5e9", advance: "#1d4ed8" };
+import { SKILL_COLOR } from "@/features/players/player-status";
 
 interface Props {
   session: SampleSession;
@@ -90,7 +87,7 @@ export function QueueBoard({ session, startedAt, onFinishGame }: Props) {
         };
       }}
       className={styles.tag}
-      style={{ "--skill": TAG_COLOR[player.skill] } as CSSProperties}
+      style={{ "--skill": SKILL_COLOR[player.skill] } as CSSProperties}
     >
       {player.name}
     </div>

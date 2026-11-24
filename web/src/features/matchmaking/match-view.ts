@@ -1,4 +1,4 @@
-import type { CourtView } from "@/features/courts/court-view";
+import type { CourtPlayer, CourtView } from "@/features/courts/court-view";
 import { getEmptyCourts } from "@/features/courts/court-view";
 import type { CreateMatchResult, MatchPlayer, MatchWithPlayers } from "@/services/matches";
 import type { Player } from "@/services/players";
@@ -16,6 +16,10 @@ export function formatTeamLabel(players: { name?: string; player_name?: string }
   return players.map((player) => player.player_name ?? player.name ?? "").join(mode === "singles" ? "" : " + ");
 }
 
+function toCourtPlayer(player: MatchPlayer): CourtPlayer {
+  return { id: player.player_id, name: player.player_name, skill: player.player_skill };
+}
+
 // Courts 1..court_count, filled in with the match running on each.
 export function buildCourtViews(courtCount: number, matches: MatchWithPlayers[]): CourtView[] {
   const courts = getEmptyCourts(courtCount);
@@ -25,8 +29,8 @@ export function buildCourtViews(courtCount: number, matches: MatchWithPlayers[])
     if (!court) continue;
     court.status = "occupied";
     court.startedAt = match.started_at;
-    court.team1 = teamPlayers(match, 1).map((player) => ({ id: player.player_id, name: player.player_name }));
-    court.team2 = teamPlayers(match, 2).map((player) => ({ id: player.player_id, name: player.player_name }));
+    court.team1 = teamPlayers(match, 1).map(toCourtPlayer);
+    court.team2 = teamPlayers(match, 2).map(toCourtPlayer);
   }
   return courts;
 }

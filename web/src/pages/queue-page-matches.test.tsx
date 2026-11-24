@@ -172,8 +172,8 @@ describe("starting and queueing matches", () => {
     vi.mocked(finishGame).mockResolvedValue("Court is now available");
     renderApp(routes, "/queue/q1");
 
-    // One tap: finish + who won (owner, 2026-10-30). The button shows the names.
-    expect(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" })).toHaveTextContent("Gus + Hal");
+    // One tap: finish + who won (owner, 2026-10-30). "Won" sits under its team; its name says who.
+    expect(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" })).toHaveTextContent("Won");
     await act(async () => {
       fireEvent.click(await screen.findByRole("button", { name: "Gus + Hal won (Team 2): finish Court 2" }));
     });
@@ -268,8 +268,8 @@ describe("starting and queueing matches", () => {
     renderApp(routes, "/queue/q1");
 
     // Reset lives in the ⋯ menu, away from the everyday buttons.
-    fireEvent.click(await screen.findByRole("button", { name: "More court actions" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Reset Matchmaking" }));
+    fireEvent.click(await screen.findByRole("button", { name: "More: open shortcuts" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reset Matchmaking" }));
     const dialog = screen.getByRole("alertdialog", { name: "Reset matchmaking?" });
     fireEvent.click(within(dialog).getByLabelText(/Include players on break/));
     await act(async () => {
@@ -325,6 +325,32 @@ describe("starting and queueing matches", () => {
     expect(await screen.findByText(conflict.message)).toBeInTheDocument();
   });
 
+  it("opens all waiting matches when more than one waits", async () => {
+    vi.mocked(listActiveMatches).mockResolvedValue([queuedMatch, { ...queuedMatch, id: "m10", queue_order: 2 }]);
+    renderApp(routes, "/queue/q1");
+
+    const upNext = await screen.findByRole("region", { name: "Up Next" });
+    expect(within(upNext).getByText("2 matches")).toBeInTheDocument();
+    fireEvent.click(within(upNext).getByRole("button", { name: "View all" }));
+    const dialog = screen.getByRole("dialog", { name: "Matches waiting" });
+    expect(within(dialog).getByRole("button", { name: "Remove queued match 2" })).toBeInTheDocument();
+  });
+
+  it("can cancel the rematch question", async () => {
+    vi.mocked(listActiveMatches).mockResolvedValue([
+      { ...queuedMatch, id: "m1", status: "started", queue_order: null, court_no: 1, match_no: 4, started_at: new Date().toISOString() },
+    ]);
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: /^Rematch on Court 1: finish/ }));
+    expect(screen.getByText("Who won this round?")).toBeInTheDocument();
+    // The first-minute lock is only for finishing, not for this question.
+    expect(screen.getByRole("button", { name: "Eve + Fay won (Team 1): rematch on Court 1" })).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel rematch on Court 1" }));
+    expect(screen.queryByText("Who won this round?")).not.toBeInTheDocument();
+    expect(rematchCourt).not.toHaveBeenCalled();
+  });
+
   it("shows Up Next and cancels a queued match after confirming", async () => {
     vi.mocked(listActiveMatches).mockResolvedValue([queuedMatch]);
     vi.mocked(cancelQueuedMatch).mockResolvedValue();
@@ -333,8 +359,9 @@ describe("starting and queueing matches", () => {
     const upNext = await screen.findByRole("region", { name: "Up Next" });
     expect(within(upNext).getByText("Eve + Fay")).toBeInTheDocument();
 
-    fireEvent.click(within(upNext).getByRole("button", { name: "View all" }));
-    fireEvent.click(screen.getByRole("button", { name: "Remove queued match 1" }));
+    // Only one match waits: nothing more to view.
+    expect(within(upNext).queryByRole("button", { name: "View all" })).not.toBeInTheDocument();
+    fireEvent.click(within(upNext).getByRole("button", { name: "Remove queued match 1" }));
     expect(screen.getByText("This queued match will be removed from the upcoming matches list.")).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel Match" }));

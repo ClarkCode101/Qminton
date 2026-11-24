@@ -1,12 +1,8 @@
 import { OverlayPanel } from "@/components/overlay-panel";
-import { courtGridColumns } from "@/features/courts/court-view";
+import styles from "@/features/courts/courts.module.css";
 import { formatTeamLabel, teamPlayers } from "@/features/matchmaking/match-view";
 import type { MatchWithPlayers } from "@/services/matches";
 import type { GameMode } from "@/services/queues";
-
-function waitingLabel(count: number) {
-  return count === 1 ? "1 match waiting" : `${count} matches waiting`;
-}
 
 function MatchLine({ match, mode }: { match: MatchWithPlayers; mode: GameMode }) {
   return (
@@ -18,58 +14,50 @@ function MatchLine({ match, mode }: { match: MatchWithPlayers; mode: GameMode })
   );
 }
 
-// "Up Next" under the courts: the first 3 queued matches + "View all" (ported
-// from the old QueueCourtsTab). No big box around it: the cards use the same
-// columns as the court cards above, so they line up and nothing stretches
-// across the screen. Always shown, also when nothing is waiting, so the layout
-// doesn't jump when the last queued match starts (e.g. after adding a court).
+// Up Next at the top of the clipboard: the next match (with ✕ to cancel it) and
+// "View all" when more are waiting. Always shown, also when nothing waits.
 export function UpNextSection({
   matches,
   mode,
-  courtCount,
+  onRemove,
   onViewAll,
 }: {
   matches: MatchWithPlayers[];
   mode: GameMode;
-  // Same columns as the courts above (2 wide ones with 1–2 courts).
-  courtCount: number;
+  onRemove: (match: MatchWithPlayers) => void;
   onViewAll: () => void;
 }) {
-  const visible = matches.slice(0, 3);
+  const next = matches[0];
+  const hasMore = matches.length > 1;
 
   return (
-    <section aria-label="Up Next" className="@container">
-      <div className="flex min-h-8 flex-wrap items-center gap-x-3 gap-y-1 px-1">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-indigo-600">Up Next</p>
-        {matches.length > 0 && <span className="text-xs font-semibold text-indigo-600">{waitingLabel(matches.length)}</span>}
-        {/* Old app showed this only with 4+ matches, so 1–3 queued matches
-            could never be removed. Now it's there whenever a match waits. */}
-        {matches.length > 0 && (
-          <button
-            type="button"
-            onClick={onViewAll}
-            className="inline-flex items-center rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-50 cursor-pointer"
-          >
-            View all
-          </button>
+    <section aria-label="Up Next" className={styles.upNext}>
+      <div className={styles.sectionTitle}>
+        <h2>Up next</h2>
+        {hasMore && (
+          <>
+            <small>{matches.length} matches</small>
+            <button type="button" onClick={onViewAll} className={styles.link}>
+              View all
+            </button>
+          </>
         )}
       </div>
 
-      {/* Same columns as the courts grid (1 / 2 / 3 per row). */}
-      <div className={`mt-2 grid gap-3 ${courtGridColumns(courtCount)}`}>
-        {visible.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-indigo-200 bg-indigo-50/40 px-4 py-4 text-center text-sm text-slate-500">
-            No matches waiting.
-          </p>
-        ) : (
-          visible.map((match) => (
-            <div key={match.id} className="rounded-2xl border border-indigo-100 bg-indigo-50/40 px-4 py-3">
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-600">Match {match.queue_order}</p>
-              <MatchLine match={match} mode={mode} />
-            </div>
-          ))
-        )}
-      </div>
+      {next ? (
+        <div className={styles.match}>
+          <div>
+            <span>{formatTeamLabel(teamPlayers(next, 1), mode)}</span>
+            <br />
+            <em>vs</em> <span>{formatTeamLabel(teamPlayers(next, 2), mode)}</span>
+          </div>
+          <button type="button" onClick={() => onRemove(next)} aria-label={`Remove queued match ${next.queue_order}`} className={styles.remove}>
+            ✕
+          </button>
+        </div>
+      ) : (
+        <p className={styles.none}>No matches waiting.</p>
+      )}
     </section>
   );
 }

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router";
 
 import { NAV_TABS, type NavTab } from "@/app/nav-tabs";
+import styles from "@/app/navbar.module.css";
+import "@/components/skeu-fonts.css";
 import { useAuth } from "@/features/auth/auth-context";
 import { useSignOut } from "@/features/auth/use-sign-out";
 import { DisplayQrDialog } from "@/features/display/display-qr";
@@ -11,22 +13,35 @@ import { EditQueueDialog } from "@/features/queues/rename-queue-dialog";
 import { getQueueDisplayPath, getQueuePath } from "@/lib/routes";
 import type { QueueSummary } from "@/services/queues";
 
+// Extra button on the bar (the Courts tab adds Players, Match log, Most wins).
+export interface NavAction {
+  label: string;
+  // Longer name for screen readers.
+  ariaLabel: string;
+  // Paths of a 24 x 24 outline icon.
+  icon: ReactNode;
+  onSelect: () => void;
+  hideOnPhone?: boolean;
+}
+
+// Extra row inside More.
+export interface NavMenuItem {
+  label: string;
+  onSelect: () => void;
+  tone?: "default" | "danger";
+  disabled?: boolean;
+  phoneOnly?: boolean;
+}
+
 interface Props {
   // null on the empty home workspace and on the landing page (no queue open).
   queueId: string | null;
   // Leave both out on pages without tabs (landing): a "All Queues" label shows instead.
   activeTab?: NavTab;
   onTabChange?: (tab: NavTab) => void;
+  actions?: NavAction[];
+  menuItems?: NavMenuItem[];
 }
-
-// Icon with its name under it ("Queues", "More"): clear on touch screens too,
-// where a hover label never shows.
-const iconButtonClass = (isOpen: boolean) =>
-  `inline-flex h-12 w-12 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border text-[11px] font-semibold leading-none transition-colors cursor-pointer sm:w-14 ${
-    isOpen
-      ? "border-sky-200 bg-sky-50 text-blue-600"
-      : "border-transparent bg-white text-slate-500 hover:border-sky-100 hover:text-blue-600"
-  }`;
 
 function ShortcutIcon({ children }: { children: ReactNode }) {
   return (
@@ -42,11 +57,13 @@ const shortcutRowClass =
 const groupLabelClass = "px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500";
 
 // Floating bottom navbar (ported from the old Navbar): queue list, tabs, shortcuts.
+// A black control panel since 2026-11-24 (owner's skeuomorphic design). Each icon
+// has its name under it: clear on touch screens, where a hover label never shows.
 // New in Qminton: "Log out" in More, because there is now a login.
 // More menu redesigned 2026-10-21 (owner): "Public display" group (Open display,
 // Show QR code: players follow the courts on their phone), then who is signed in
 // + Log out. "Landing" left out: the Queues popup has "See all queues".
-export function Navbar({ queueId, activeTab, onTabChange }: Props) {
+export function Navbar({ queueId, activeTab, onTabChange, actions = [], menuItems = [] }: Props) {
   const navigate = useNavigate();
   const { signOut, isSigningOut } = useSignOut();
   const email = useAuth().session?.user.email;
@@ -122,7 +139,7 @@ export function Navbar({ queueId, activeTab, onTabChange }: Props) {
         <div className="flex justify-center">
           <div
             ref={navRef}
-            className="relative flex w-full max-w-[calc(100vw-2rem)] items-center gap-2 rounded-[26px] border border-sky-200 bg-white/92 px-2 py-2 shadow-[0_12px_28px_rgba(14,116,144,0.14)] backdrop-blur-md sm:inline-flex sm:w-auto"
+            className={styles.console}
           >
             <button
               type="button"
@@ -130,7 +147,7 @@ export function Navbar({ queueId, activeTab, onTabChange }: Props) {
                 setShowShortcuts(false);
                 setShowQueueList((current) => !current);
               }}
-              className={iconButtonClass(showQueueList)}
+              className={styles.icon}
               aria-label="Queues: show queue list"
               aria-expanded={showQueueList}
               aria-haspopup="menu"
@@ -151,29 +168,36 @@ export function Navbar({ queueId, activeTab, onTabChange }: Props) {
               />
             )}
 
-            <div className="min-w-0 flex-1 overflow-x-auto sm:flex-none">
-              {activeTab && onTabChange ? (
-                // Phones: the two tabs share the width evenly (no empty gray end).
-                <div className="flex min-w-max items-center gap-1 rounded-full bg-slate-100 p-1">
-                  {NAV_TABS.map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      onClick={() => onTabChange(tab.id)}
-                      aria-current={activeTab === tab.id ? "page" : undefined}
-                      className={`flex-1 rounded-full px-2.5 py-1.5 text-sm font-semibold transition-all cursor-pointer sm:flex-none sm:px-3.5 ${
-                        activeTab === tab.id ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
-                      }`}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                // Plain page title, styled so it doesn't look like a tab you can tap.
-                <p className="px-3 text-center text-sm font-semibold text-slate-600">All Queues</p>
-              )}
-            </div>
+            {activeTab && onTabChange ? (
+              <div className={styles.tabs}>
+                {NAV_TABS.map((tab) => (
+                  <button key={tab.id} type="button" onClick={() => onTabChange(tab.id)} aria-current={activeTab === tab.id ? "page" : undefined}>
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              // Plain page title, styled so it doesn't look like a tab you can tap.
+              <p className={styles.title}>All Queues</p>
+            )}
+
+            {actions.map((action) => (
+              <button
+                key={action.label}
+                type="button"
+                onClick={() => {
+                  closePopups();
+                  action.onSelect();
+                }}
+                aria-label={action.ariaLabel}
+                className={`${styles.icon} ${action.hideOnPhone ? styles.hideOnPhone : ""}`}
+              >
+                <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {action.icon}
+                </svg>
+                <span aria-hidden="true">{action.label}</span>
+              </button>
+            ))}
 
             <div className="relative shrink-0">
               <button
@@ -182,7 +206,7 @@ export function Navbar({ queueId, activeTab, onTabChange }: Props) {
                   setShowQueueList(false);
                   setShowShortcuts((current) => !current);
                 }}
-                className={iconButtonClass(showShortcuts)}
+                className={styles.icon}
                 aria-label="More: open shortcuts"
                 aria-expanded={showShortcuts}
                 aria-haspopup="menu"
@@ -197,7 +221,7 @@ export function Navbar({ queueId, activeTab, onTabChange }: Props) {
               </button>
 
               {showShortcuts && (
-                <div className="queue-list-panel absolute bottom-[calc(100%+0.75rem)] right-0 z-50 w-60 overflow-hidden rounded-3xl border border-sky-200 bg-white p-2 shadow-[0_20px_40px_rgba(14,116,144,0.16)]">
+                <div className="queue-list-panel absolute bottom-[calc(100%+0.75rem)] right-0 z-50 max-h-[calc(100dvh-7.5rem)] w-60 overflow-y-auto rounded-3xl border border-sky-200 bg-white p-2 shadow-[0_20px_40px_rgba(14,116,144,0.16)]">
                   {/* No queue open (landing / empty home): only the account part. */}
                   {queueId && (
                     <div role="group" aria-labelledby="more-display-label" className="border-b border-sky-100 pb-2">
@@ -231,6 +255,28 @@ export function Navbar({ queueId, activeTab, onTabChange }: Props) {
                         </ShortcutIcon>
                         Show QR code
                       </button>
+                    </div>
+                  )}
+
+                  {menuItems.length > 0 && (
+                    <div role="group" aria-labelledby="more-queue-label" className="border-b border-sky-100 py-2">
+                      <p id="more-queue-label" className={groupLabelClass}>
+                        This queue
+                      </p>
+                      {menuItems.map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          disabled={item.disabled}
+                          onClick={() => {
+                            setShowShortcuts(false);
+                            item.onSelect();
+                          }}
+                          className={`${shortcutRowClass} ${item.tone === "danger" ? "text-rose-600!" : ""} ${item.phoneOnly ? styles.phoneOnly : ""}`}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
                     </div>
                   )}
 

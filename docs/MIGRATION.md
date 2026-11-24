@@ -531,6 +531,25 @@ Frontend only, no SQL. Owner approved an HTML mockup first (deleted once it was 
   `public/favicon.svg` (`qminton-logo.test.ts` checks they match).
 - Reduced motion respected. Checked at 1440, 1280, 1024, 820 and 390 (no sideways scroll). Tests: 229.
 
+### 🧪 Courts tab: skeuomorphic redesign (owner, 2026-11-24; committed, owner pushes and tests)
+Frontend only, no SQL; same rules, hooks and dialogs. Owner approved HTML mockup 4 after 4 tries (1 = too busy,
+2 = calm clipboard, 3 = mix, 4 = mockup 2's layout + mockup 1's courts, planks, gold plate, black nav).
+- `components/skeu.module.css` (plank floor, keys, gold plate, switch) + `skeu-fonts.css` (Archivo, Kalam; also used by
+  the intro page). `features/courts/`: `courts-tab.tsx`, `courts-toolbar.tsx`, `court-mat.tsx`, `courts-nav.tsx`,
+  `use-courts-view.ts` (open overlay + list shown), `courts.module.css`. `features/players/player-clipboard.tsx`.
+- Courts share the screen (1 / 2 / 3 per row, all 6 fit a laptop; very short screens scroll). Name tags (clear acrylic, ~70% white) with a skill
+  color; **"Won" under each team** (was the names; screen readers still hear them), sunk for the first minute; flip
+  clock; No result / Rematch; "Who won this round?" in the court's header (No result / Cancel).
+- Clipboard: **Up next** (first match, ✕ cancels it with the same confirm; "View all" only with 2+), then players by
+  **Ready / Resting / Break / Playing** tabs with counts; search finds everyone and shows their status; tap a row for
+  Take Break / Move Later / Remove. Expand icon = the table of all players (unchanged look).
+- Navbar = black console everywhere. On the Courts tab it adds **Players** (hide / show), **Match log**, **Most wins**; More
+  got "This queue": View all courts, Rename queue, Reset Matchmaking (the toolbar's "⋯" is gone). Phones: Match log and
+  Most wins are inside More. Below 1100px the clipboard slides in (Up next is in it too).
+- `courts-grid.tsx` → `courts-preview.tsx` (only the empty home page's preview is left of the old cards).
+- Checked 1850, 1510×720 (owner's zoomed screen), 1280, 1180, 1024, 820, 390, 844×390, long names, singles, 1–6 courts.
+  Tests: 233. **Next:** Billing, planned session, landing and the dialogs in the same look.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

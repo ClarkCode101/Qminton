@@ -19,10 +19,6 @@ export const EXPANDED_ROW_GRID =
 interface Props {
   player: Player;
   status: PlayerStatus;
-  presentation: "sidebar" | "expanded";
-  // Sidebar only: whether this row shows its actions.
-  isOpen: boolean;
-  onToggleOpen: () => void;
   onRemove: (player: Player) => void;
   onTogglePause: (player: Player) => void;
   onMoveToBottom: (player: Player) => void;
@@ -42,14 +38,12 @@ function PlayerActions({
   onTogglePause,
   onMoveToBottom,
   onRemove,
-  afterAction,
   className = "",
 }: {
   player: Player;
   onTogglePause: (player: Player) => void;
   onMoveToBottom: (player: Player) => void;
   onRemove: (player: Player) => void;
-  afterAction?: () => void;
   className?: string;
 }) {
   if (isPlayerLocked(player)) {
@@ -60,16 +54,11 @@ function PlayerActions({
     );
   }
 
-  const run = (action: (player: Player) => void) => () => {
-    afterAction?.();
-    action(player);
-  };
-
   return (
     <div className={`flex flex-wrap items-center gap-2 ${className}`}>
       <button
         type="button"
-        onClick={run(onTogglePause)}
+        onClick={() => onTogglePause(player)}
         title={player.is_paused ? "Resume player" : "Put on break"}
         className={`${actionButtonClass} ${
           player.is_paused
@@ -82,7 +71,7 @@ function PlayerActions({
       {!player.is_paused && (
         <button
           type="button"
-          onClick={run(onMoveToBottom)}
+          onClick={() => onMoveToBottom(player)}
           title="Move to bottom of queue"
           className={`${actionButtonClass} border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50`}
         >
@@ -102,11 +91,8 @@ function PlayerActions({
   );
 }
 
-// One player: a compact row in the sidebar (tap it for the actions), or a
-// table row in the expanded view (actions always visible). Ported from the old
-// QueueCard; reworked in the UI review (2026-10-20) so more players fit and
-// buttons are easy to hit on a tablet.
-export function PlayerCard({ player, status, presentation, isOpen, onToggleOpen, onRemove, onTogglePause, onMoveToBottom }: Props) {
+// One player as a row of the players table (actions always visible).
+export function PlayerCard({ player, status, onRemove, onTogglePause, onMoveToBottom }: Props) {
   const badgeClass = STATUS_BADGES[status.type];
   const statusLabel = getStatusLabel(status);
   const skillLabel = SKILL_LABELS[player.skill];
@@ -115,76 +101,27 @@ export function PlayerCard({ player, status, presentation, isOpen, onToggleOpen,
     <span className={`inline-flex shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${badgeClass}`}>{statusLabel}</span>
   );
 
-  if (presentation === "expanded") {
-    return (
-      <div className={`${EXPANDED_ROW_GRID} px-4 py-3`}>
-        <span className="text-sm font-semibold tabular-nums text-slate-500">#{player.queue_position + 1}</span>
-        <div className="min-w-0">
-          <p title={details} className="truncate text-[15px] font-bold leading-tight text-slate-900">
-            {player.name}
-          </p>
-          <p className="mt-0.5 truncate text-xs text-slate-500 lg:hidden">
-            {skillLabel} · {gamesLabel(player.games_played)}
-          </p>
-        </div>
-        <span className="justify-self-end lg:justify-self-start">{statusChip}</span>
-        <span className="hidden text-sm text-slate-700 lg:block">{skillLabel}</span>
-        <span className="hidden text-sm tabular-nums text-slate-700 lg:block">{player.games_played}</span>
-        <PlayerActions
-          player={player}
-          onTogglePause={onTogglePause}
-          onMoveToBottom={onMoveToBottom}
-          onRemove={onRemove}
-          className="col-span-2 col-start-2 lg:col-span-1 lg:col-start-auto lg:justify-end lg:text-right"
-        />
-      </div>
-    );
-  }
-
   return (
-    <div
-      className={`rounded-xl border bg-white transition-colors ${
-        isOpen ? "border-sky-200 shadow-sm" : "border-slate-100 hover:border-slate-200"
-      }`}
-    >
-      <button
-        type="button"
-        onClick={onToggleOpen}
-        aria-expanded={isOpen}
-        aria-label={`${isOpen ? "Hide" : "Show"} details for ${player.name}`}
-        className="flex w-full items-center gap-2.5 rounded-xl py-2.5 pl-3 pr-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-sky-300 cursor-pointer"
-      >
-        <span className="min-w-0 flex-1">
-          <span title={details} className="block truncate text-[15px] font-bold leading-tight text-slate-900">
-            {player.name}
-          </span>
-          <span className="mt-0.5 block truncate text-xs text-slate-500">
-            {skillLabel} · {gamesLabel(player.games_played)}
-          </span>
-        </span>
-        {statusChip}
-        {/* Arrow = "tap for more"; it turns up while the actions are showing. */}
-        <svg
-          className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
-          viewBox="0 0 20 20"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path d="m6 8 4 4 4-4" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
-
-      {isOpen && (
-        <div className="border-t border-slate-100 px-3 py-2.5">
-          <PlayerActions
-            player={player}
-            onTogglePause={onTogglePause}
-            onMoveToBottom={onMoveToBottom}
-            onRemove={onRemove}
-            afterAction={onToggleOpen}
-          />
-        </div>
-      )}
+    <div className={`${EXPANDED_ROW_GRID} px-4 py-3`}>
+      <span className="text-sm font-semibold tabular-nums text-slate-500">#{player.queue_position + 1}</span>
+      <div className="min-w-0">
+        <p title={details} className="truncate text-[15px] font-bold leading-tight text-slate-900">
+          {player.name}
+        </p>
+        <p className="mt-0.5 truncate text-xs text-slate-500 lg:hidden">
+          {skillLabel} · {gamesLabel(player.games_played)}
+        </p>
+      </div>
+      <span className="justify-self-end lg:justify-self-start">{statusChip}</span>
+      <span className="hidden text-sm text-slate-700 lg:block">{skillLabel}</span>
+      <span className="hidden text-sm tabular-nums text-slate-700 lg:block">{player.games_played}</span>
+      <PlayerActions
+        player={player}
+        onTogglePause={onTogglePause}
+        onMoveToBottom={onMoveToBottom}
+        onRemove={onRemove}
+        className="col-span-2 col-start-2 lg:col-span-1 lg:col-start-auto lg:justify-end lg:text-right"
+      />
     </div>
   );
 }

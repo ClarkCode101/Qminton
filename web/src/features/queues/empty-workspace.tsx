@@ -1,6 +1,6 @@
 import type { NavTab } from "@/app/nav-tabs";
 import { getEmptyCourts } from "@/features/courts/court-view";
-import { CourtsGrid } from "@/features/courts/courts-grid";
+import { CourtsPreview } from "@/features/courts/courts-preview";
 
 // Preview screens shown on "/" when the organizer has no queue yet
 // (ported from the old app/page.tsx: EmptyCourtsTab / EmptyBillingTab; the Players tab was removed).
@@ -96,7 +96,7 @@ function EmptyCourtsTab({ onCreateQueue }: { onCreateQueue: () => void }) {
                 </div>
 
                 <div className="min-h-0">
-                  <CourtsGrid courts={EMPTY_COURTS_PREVIEW} readOnly />
+                  <CourtsPreview courts={EMPTY_COURTS_PREVIEW} />
                 </div>
               </div>
             </section>

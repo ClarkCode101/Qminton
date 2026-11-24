@@ -9,7 +9,9 @@ import { FullScreenMessage } from "@/components/full-screen-message";
 import { LoadError } from "@/components/load-error";
 import { BillingTab } from "@/features/billing/billing-tab";
 import { useBillingActions, useBillingPlayers, useLedger } from "@/features/billing/use-billing";
+import { getCourtsNav } from "@/features/courts/courts-nav";
 import { CourtsTab } from "@/features/courts/courts-tab";
+import { useCourtsView } from "@/features/courts/use-courts-view";
 import { readAutoStart, writeAutoStart } from "@/features/matchmaking/auto-start-setting";
 import type { CustomTeams } from "@/features/matchmaking/custom-match";
 import { CustomMatchDialog } from "@/features/matchmaking/custom-match-dialog";
@@ -80,6 +82,7 @@ export function QueuePage() {
     void queryClient.invalidateQueries({ queryKey: queueKeys.detail(queueId) });
     void queryClient.invalidateQueries({ queryKey: queueKeys.list, exact: true });
   });
+  const courtsView = useCourtsView();
   const [showResetDialog, setShowResetDialog] = useState(false);
   const [showRename, setShowRename] = useState(false);
 
@@ -226,7 +229,7 @@ export function QueuePage() {
   };
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden">
+    <div className="flex h-dvh flex-col overflow-hidden">
       {showAddPlayer && (
         <AddPlayerModal
           existingNames={players.map((player) => player.name)}
@@ -287,7 +290,23 @@ export function QueuePage() {
         />
       )}
 
-      <Navbar queueId={queue.id} activeTab={activeTab} onTabChange={setActiveTab} />
+      <Navbar
+        queueId={queue.id}
+        activeTab={activeTab}
+        onTabChange={(tab) => {
+          setActiveTab(tab);
+          courtsView.closeList();
+        }}
+        {...(activeTab === "courts" && queue.status === "live"
+          ? getCourtsNav({
+              view: courtsView,
+              matchLogTotal: historyQuery.data?.total ?? 0,
+              isResetting: resetMatchmaking.isPending,
+              onRenameQueue: () => setShowRename(true),
+              onShowResetMatchmaking: () => setShowResetDialog(true),
+            })
+          : {})}
+      />
 
       {/* Planned session: sign-ups first; the courts appear after "Start session". */}
       {activeTab === "courts" && queue.status === "planned" && <PlannedSession queue={queue} />}
@@ -297,19 +316,17 @@ export function QueuePage() {
           queue={queue}
           players={players}
           matches={matches}
-          matchLog={historyQuery.data ?? { entries: [], total: 0 }}
+          matchLog={historyQuery.data?.entries ?? []}
+          view={courtsView}
           isStartingMatch={startMatch.isPending || autoFill.isPending || customMatch.isPending}
           autoStart={autoStart}
           onToggleAutoStart={toggleAutoStart}
-          isResetting={resetMatchmaking.isPending}
           onStartMatch={() => startMatch.mutate()}
           onCustomMatch={() => setCustomDialog({})}
           onRematchCourt={rematchCourt}
           onPlayAgain={(match) => setCustomDialog({ initialTeams: teamsOf(match) })}
           onFinishCourt={finishCourt}
           onSetMatchWinner={(match, winnerTeam) => setWinner.mutate({ matchId: match.id, winnerTeam })}
-          onShowResetMatchmaking={() => setShowResetDialog(true)}
-          onRenameQueue={() => setShowRename(true)}
           onCancelQueuedMatch={setMatchToCancel}
           isSavingCourtCount={updateSettings.isPending}
           onChangeCourtCount={(courtCount) => void changeCourtCount(courtCount)}

@@ -71,13 +71,36 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     const sidebar = await screen.findByRole("complementary", { name: "Players" });
-    expect(within(sidebar).getByText("2 players")).toBeInTheDocument();
-    // One compact row per player: name, skill and games, status.
+    // One group at a time, with counts; Ready first.
+    expect(within(sidebar).getByRole("button", { name: "1 Ready" })).toHaveAttribute("aria-pressed", "true");
     const juanRow = within(sidebar).getByRole("button", { name: "Show details for Juan" });
     expect(within(juanRow).getByText("Juan")).toBeInTheDocument();
-    expect(within(juanRow).getByText("Beginner · 0 games")).toBeInTheDocument();
-    expect(within(juanRow).getByText("Ready")).toBeInTheDocument();
+    expect(within(juanRow).getByText("0 games")).toBeInTheDocument();
+    expect(within(juanRow).getByText("Beginner")).toBeInTheDocument();
+    expect(within(sidebar).queryByRole("button", { name: "Show details for Maria" })).not.toBeInTheDocument();
+
+    fireEvent.click(within(sidebar).getByRole("button", { name: "1 Playing" }));
     expect(within(sidebar).getByRole("button", { name: "Show details for Maria" })).toBeInTheDocument();
+  });
+
+  it("search finds players in every group and says where they are", async () => {
+    renderApp(routes, "/queue/q1");
+
+    const sidebar = await screen.findByRole("complementary", { name: "Players" });
+    fireEvent.change(within(sidebar).getByLabelText("Search players"), { target: { value: "mar" } });
+    const mariaRow = within(sidebar).getByRole("button", { name: "Show details for Maria" });
+    expect(within(mariaRow).getByText("On Court")).toBeInTheDocument();
+    expect(within(sidebar).queryByRole("button", { name: "Show details for Juan" })).not.toBeInTheDocument();
+  });
+
+  it("expands to the table of all players", async () => {
+    renderApp(routes, "/queue/q1");
+
+    fireEvent.click(await screen.findByRole("button", { name: "Expand players" }));
+    expect(screen.getByText("2 players")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Filter players by status" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close expanded players" }));
+    expect(screen.queryByText("2 players")).not.toBeInTheDocument();
   });
 
   it("adds one player: type, Enter, pick a skill, add", async () => {
@@ -210,15 +233,17 @@ describe("queue page players", () => {
 
     expect(setPlayerPaused).toHaveBeenCalledWith("q1", 1, true);
     expect(await screen.findByText("Juan paused")).toBeInTheDocument();
-    // The row closes after an action; its status already says On Break.
-    const juanRow = within(sidebar).getByRole("button", { name: "Show details for Juan" });
-    expect(within(juanRow).getByText("On Break")).toBeInTheDocument();
+    // The player moves to the Break group.
+    expect(within(sidebar).queryByRole("button", { name: "Show details for Juan" })).not.toBeInTheDocument();
+    fireEvent.click(within(sidebar).getByRole("button", { name: "1 Break" }));
+    expect(within(sidebar).getByRole("button", { name: "Show details for Juan" })).toBeInTheDocument();
   });
 
   it("does not offer actions for a player on court", async () => {
     renderApp(routes, "/queue/q1");
 
     const sidebar = await screen.findByRole("complementary", { name: "Players" });
+    fireEvent.click(within(sidebar).getByRole("button", { name: "1 Playing" }));
     fireEvent.click(within(sidebar).getByRole("button", { name: "Show details for Maria" }));
     expect(within(sidebar).queryByRole("button", { name: "Remove Maria" })).not.toBeInTheDocument();
     expect(within(sidebar).getByText("Currently on court.")).toBeInTheDocument();
