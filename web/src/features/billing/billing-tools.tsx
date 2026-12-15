@@ -1,9 +1,11 @@
 import { useDeferredValue, useEffect, useRef, useState } from "react";
 
-import { BillingModal } from "@/features/billing/billing-modal";
+import { ClipboardDialog, DialogButtons } from "@/components/clipboard-dialog";
+import frame from "@/components/clipboard-dialog.module.css";
+import skeu from "@/components/skeu.module.css";
+import styles from "@/features/billing/billing-dialogs.module.css";
 import { adjustmentAmountSchema, fieldError, isValid, noteSchema, previewAmount } from "@/features/billing/billing-form-schema";
 import { formatSharePreview, splitAmountEvenly, type RosterRow } from "@/features/billing/billing-roster";
-import { DialogButtons } from "@/features/billing/payment-dialogs";
 import { formatCurrency } from "@/lib/format";
 import type { Player } from "@/services/players";
 
@@ -11,10 +13,6 @@ import type { Player } from "@/services/players";
 // The amount is always typed as a positive number; Charge / Refund picks the sign.
 
 type Kind = "charge" | "refund";
-
-const labelClass = "text-[11px] font-semibold uppercase tracking-[0.16em] text-slate-500";
-const fieldClass =
-  "mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 focus:border-sky-400";
 
 const byName = (left: Player, right: Player) => left.name.localeCompare(right.name);
 
@@ -24,7 +22,7 @@ function gamesText(player: Player): string {
 
 function KindSwitch({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => void }) {
   return (
-    <div role="group" aria-label="Charge or refund" className="grid grid-cols-2 gap-1 rounded-full bg-slate-100 p-1">
+    <div role="group" aria-label="Charge or refund" className={styles.choices}>
       {(
         [
           ["charge", "Charge"],
@@ -36,9 +34,7 @@ function KindSwitch({ kind, onChange }: { kind: Kind; onChange: (kind: Kind) => 
           type="button"
           onClick={() => onChange(value)}
           aria-pressed={kind === value}
-          className={`h-9 rounded-full text-sm font-semibold transition-colors cursor-pointer ${
-            kind === value ? "bg-white text-blue-600 shadow-sm" : "text-slate-500 hover:text-slate-800"
-          }`}
+          className={`${skeu.key} ${styles.key} ${styles[value]}`}
         >
           {label}
         </button>
@@ -51,9 +47,9 @@ function AmountField({ label, value, onChange }: { label: string; value: string;
   const error = fieldError(adjustmentAmountSchema, value);
   return (
     <label className="block">
-      <span className={labelClass}>{label}</span>
-      <span className="relative block">
-        <span className="pointer-events-none absolute left-4 top-1/2 mt-1 -translate-y-1/2 text-sm text-slate-500">₱</span>
+      <span className={styles.label}>{label}</span>
+      <span className={styles.write}>
+        ₱
         <input
           type="text"
           inputMode="numeric"
@@ -61,10 +57,9 @@ function AmountField({ label, value, onChange }: { label: string; value: string;
           onChange={(event) => onChange(event.target.value)}
           aria-label={label}
           aria-invalid={error ? true : undefined}
-          className={`${fieldClass} pl-8`}
         />
       </span>
-      {error && <span className="mt-1 block text-xs text-rose-600">{error}</span>}
+      {error && <span className={styles.error}>{error}</span>}
     </label>
   );
 }
@@ -73,17 +68,18 @@ function ReasonField({ value, placeholder, onChange }: { value: string; placehol
   const error = fieldError(noteSchema, value);
   return (
     <label className="block">
-      <span className={labelClass}>Reason</span>
-      <input
-        type="text"
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        aria-label="Reason"
-        aria-invalid={error ? true : undefined}
-        className={fieldClass}
-        placeholder={placeholder}
-      />
-      {error && <span className="mt-1 block text-xs text-rose-600">{error}</span>}
+      <span className={styles.label}>Reason</span>
+      <span className={styles.write}>
+        <input
+          type="text"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-label="Reason"
+          aria-invalid={error ? true : undefined}
+          placeholder={placeholder}
+        />
+      </span>
+      {error && <span className={styles.error}>{error}</span>}
     </label>
   );
 }
@@ -154,111 +150,100 @@ export function AdjustmentDialog({
           : `Refund ${formatCurrency(-signedAmount)} to ${selected.player.name}`;
 
   return (
-    <BillingModal title="Charge or refund" onClose={close} maxWidthClassName="max-w-md">
-      <div className="space-y-4">
-        <div ref={pickerRef} className="relative">
-          <span className={labelClass}>Player</span>
-          <button
-            type="button"
-            onClick={() => setIsPickerOpen((open) => !open)}
-            aria-haspopup="listbox"
-            aria-expanded={isPickerOpen}
-            aria-label={`Player: ${selected?.player.name ?? "none"}`}
-            className="mt-2 flex w-full items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-left text-sm outline-none transition hover:border-slate-300 focus:border-sky-400 cursor-pointer"
-          >
-            <span className="min-w-0 flex-1">
-              {selected ? (
-                <>
-                  <span className="block truncate font-medium text-slate-900">{selected.player.name}</span>
-                  <span className="block text-xs text-slate-500">{balanceText(selected)}</span>
-                </>
-              ) : (
-                <span className="block py-2 text-slate-500">Choose a player</span>
-              )}
-            </span>
-            <svg
-              className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${isPickerOpen ? "rotate-180" : ""}`}
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden="true"
-            >
-              <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
-            </svg>
-          </button>
-
-          {isPickerOpen && (
-            <div className="absolute inset-x-0 top-[calc(100%+0.5rem)] z-20 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-[0_18px_40px_rgba(15,23,42,0.12)]">
-              <div className="border-b border-slate-100 p-2">
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  aria-label="Search players"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 focus:border-sky-400"
-                  placeholder="Search players"
-                  autoFocus
-                />
-              </div>
-              <div role="listbox" aria-label="Players" className="max-h-60 overflow-y-auto p-1">
-                {options.length === 0 ? (
-                  <p className="px-3 py-6 text-center text-sm text-slate-500">No players match this search.</p>
-                ) : (
-                  options.map((row) => {
-                    const isSelected = row.player.id === selected?.player.id;
-                    return (
-                      <button
-                        key={row.player.id}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        onClick={() => {
-                          setSelectedId(row.player.id);
-                          setIsPickerOpen(false);
-                          setSearch("");
-                        }}
-                        className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition cursor-pointer ${
-                          isSelected ? "bg-sky-50" : "hover:bg-slate-50"
-                        }`}
-                      >
-                        <span className="min-w-0 truncate text-sm font-medium text-slate-800">
-                          {row.player.name}
-                          {row.player.removed_at && <span className="ml-1.5 text-xs font-normal text-slate-500">(removed)</span>}
-                        </span>
-                        <span className="shrink-0 text-xs text-slate-500">{balanceText(row)}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <KindSwitch kind={kind} onChange={setKind} />
-        <AmountField label="Amount" value={amount} onChange={setAmount} />
-        <ReasonField value={note} placeholder={REASON_PLACEHOLDER[kind]} onChange={setNote} />
-
-        {selected && amountOk && (
-          <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            {selected.player.name}&apos;s balance: {formatCurrency(selected.outstandingBalance)} →{" "}
-            <span className="font-semibold text-slate-900">{formatCurrency(selected.outstandingBalance + signedAmount)}</span>
-          </p>
-        )}
-
+    <ClipboardDialog
+      title="Charge or refund"
+      onClose={close}
+      footer={
         <DialogButtons
           busy={busy}
           disabled={!selected || !amountOk || !noteOk}
-          tone={kind === "charge" ? "sky" : "amber"}
+          tone={kind === "charge" ? "blue" : "gold"}
           label={buttonLabel}
           onCancel={close}
           onConfirm={() => {
             if (selected) void onSave({ playerId: selected.player.id, amount: signedAmount, note: note.trim() });
           }}
         />
+      }
+    >
+      <div ref={pickerRef}>
+        <span className={styles.label}>Player</span>
+        <button
+          type="button"
+          onClick={() => setIsPickerOpen((open) => !open)}
+          aria-haspopup="listbox"
+          aria-expanded={isPickerOpen}
+          aria-label={`Player: ${selected?.player.name ?? "none"}`}
+          className={`${styles.write} ${styles.pickKey}`}
+        >
+          {selected ? (
+            <span>
+              <b>{selected.player.name}</b>
+              <small>{balanceText(selected)}</small>
+            </span>
+          ) : (
+            <span>Choose a player</span>
+          )}
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m6 9 6 6 6-6" />
+          </svg>
+        </button>
+
+        {isPickerOpen && (
+          <div className={styles.options}>
+            <div className={styles.write}>
+              <input
+                type="text"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label="Search players"
+                placeholder="Search players"
+                autoFocus
+              />
+            </div>
+            <div role="listbox" aria-label="Players" className={styles.list}>
+              {options.length === 0 ? (
+                <p className={styles.none}>No players match this search.</p>
+              ) : (
+                options.map((row) => (
+                  <button
+                    key={row.player.id}
+                    type="button"
+                    role="option"
+                    aria-selected={row.player.id === selected?.player.id}
+                    onClick={() => {
+                      setSelectedId(row.player.id);
+                      setIsPickerOpen(false);
+                      setSearch("");
+                    }}
+                    className={styles.option}
+                  >
+                    <span>
+                      {row.player.name}
+                      {row.player.removed_at && <small> (removed)</small>}
+                    </span>
+                    <small>{balanceText(row)}</small>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        )}
       </div>
-    </BillingModal>
+
+      <KindSwitch kind={kind} onChange={setKind} />
+      <AmountField label="Amount" value={amount} onChange={setAmount} />
+      <ReasonField value={note} placeholder={REASON_PLACEHOLDER[kind]} onChange={setNote} />
+
+      {selected && amountOk && (
+        <p className={styles.sum}>
+          <span>{selected.player.name}&apos;s balance</span>
+          <span>
+            {formatCurrency(selected.outstandingBalance)} → <strong>{formatCurrency(selected.outstandingBalance + signedAmount)}</strong>
+          </span>
+        </p>
+      )}
+    </ClipboardDialog>
   );
 }
 
@@ -310,102 +295,80 @@ export function SplitFeeDialog({
           : `Refund ${formatCurrency(total)} to ${playersText}`;
 
   return (
-    <BillingModal title="Split a fee" onClose={close} maxWidthClassName="max-w-xl">
-      <div className="space-y-4">
-        <KindSwitch kind={kind} onChange={setKind} />
-        <div className="grid gap-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <AmountField label="Total amount" value={amount} onChange={setAmount} />
-          <ReasonField
-            value={note}
-            placeholder={kind === "charge" ? "e.g. Shuttle tube, court extension" : "e.g. Discount"}
-            onChange={setNote}
-          />
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className={labelClass}>
-              {kind === "charge" ? "Split among" : "Refund to"} · {count}
-            </span>
-            <span className="flex gap-3 text-sm font-medium">
-              <button type="button" onClick={selectAll} className="text-sky-700 hover:underline cursor-pointer">
-                Select all
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIds([])}
-                disabled={count === 0}
-                className="text-slate-600 hover:underline disabled:opacity-40 disabled:no-underline cursor-pointer disabled:cursor-not-allowed"
-              >
-                Clear
-              </button>
-            </span>
-          </div>
-          {players.length > 10 && (
-            <input
-              type="text"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="Search players to split with"
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 outline-none transition placeholder:text-slate-500 focus:border-sky-400"
-              placeholder="Search players"
-            />
-          )}
-          <div className="mt-2 grid max-h-56 grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
-            {options.length === 0 ? (
-              <p className="col-span-full px-3 py-6 text-center text-sm text-slate-500">No players match this search.</p>
-            ) : (
-              options.map((player) => {
-                const isSelected = effectiveIds.includes(player.id);
-                return (
-                  <label
-                    key={player.id}
-                    className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition ${
-                      isSelected ? "border-sky-300 bg-sky-50" : "border-slate-200 bg-white hover:border-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={isSelected}
-                      onChange={() => toggle(player.id)}
-                      className="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-800">{player.name}</span>
-                    <span className="shrink-0 text-xs text-slate-500">{gamesText(player)}</span>
-                  </label>
-                );
-              })
-            )}
-          </div>
-        </div>
-
-        {amountOk && count > 0 && (
-          <p className="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-600">
-            {sameShare ? (
-              <>
-                {kind === "charge" ? "Each pays " : "Each gets back "}
-                <span className="font-semibold text-slate-900">{formatCurrency(shares[0])}</span>
-              </>
-            ) : (
-              <>
-                <span className="font-semibold text-slate-900">{formatSharePreview(shares)}</span>
-                <span className="block text-xs text-slate-500">The extra pesos go to the first players picked.</span>
-              </>
-            )}
-          </p>
-        )}
-
+    <ClipboardDialog
+      title="Split a fee"
+      onClose={close}
+      maxWidth={620}
+      footer={
         <DialogButtons
           busy={busy}
           disabled={!amountOk || !noteOk || count === 0}
-          tone={kind === "charge" ? "sky" : "amber"}
+          tone={kind === "charge" ? "blue" : "gold"}
           label={buttonLabel}
           onCancel={close}
           onConfirm={() =>
             void onSave({ playerIds: effectiveIds, totalAmount: kind === "charge" ? total : -total, note: note.trim() })
           }
         />
+      }
+    >
+      <KindSwitch kind={kind} onChange={setKind} />
+      <div className={styles.two}>
+        <AmountField label="Total amount" value={amount} onChange={setAmount} />
+        <ReasonField
+          value={note}
+          placeholder={kind === "charge" ? "e.g. Shuttle tube, court extension" : "e.g. Discount"}
+          onChange={setNote}
+        />
       </div>
-    </BillingModal>
+
+      <div>
+        <div className={styles.listHead}>
+          <span className={styles.label}>
+            {kind === "charge" ? "Split among" : "Refund to"} · {count}
+          </span>
+          <span>
+            <button type="button" onClick={selectAll} className={styles.link}>
+              Select all
+            </button>
+            <button type="button" onClick={() => setSelectedIds([])} disabled={count === 0} className={styles.link}>
+              Clear
+            </button>
+          </span>
+        </div>
+        {players.length > 10 && (
+          <div className={styles.write}>
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              aria-label="Search players to split with"
+              placeholder="Search players"
+            />
+          </div>
+        )}
+        <div className={styles.checks}>
+          {options.length === 0 ? (
+            <p className={styles.none}>No players match this search.</p>
+          ) : (
+            options.map((player) => (
+              <label key={player.id} className={styles.check}>
+                <input type="checkbox" className={frame.tick} checked={effectiveIds.includes(player.id)} onChange={() => toggle(player.id)} />
+                <span>{player.name}</span>
+                <small>{gamesText(player)}</small>
+              </label>
+            ))
+          )}
+        </div>
+      </div>
+
+      {amountOk && count > 0 && (
+        <p className={styles.sum}>
+          <span>{kind === "charge" ? "Each pays" : "Each gets back"}</span>
+          <strong>{sameShare ? formatCurrency(shares[0]) : formatSharePreview(shares)}</strong>
+          {!sameShare && <small>The extra pesos go to the first players picked.</small>}
+        </p>
+      )}
+    </ClipboardDialog>
   );
 }

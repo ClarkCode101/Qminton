@@ -85,13 +85,13 @@ describe("queue settings", () => {
     await screen.findByRole("heading", { name: "Billing" });
     fireEvent.click(screen.getByRole("button", { name: "Billing setup" }));
     const dialog = screen.getByRole("dialog", { name: "Billing setup" });
-    const courtFee = within(dialog).getByLabelText("Court Fee per Player (₱)");
-    const gameRate = within(dialog).getByLabelText("Shuttle Rate per Game (₱)");
+    const courtFee = within(dialog).getByLabelText(/^Court fee/);
+    const gameRate = within(dialog).getByLabelText(/^Shuttle rate/);
     expect(courtFee).toHaveValue("50");
 
     fireEvent.change(gameRate, { target: { value: "12.5" } });
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Save Billing" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save prices" }));
     });
     expect(within(dialog).getByText("Use whole pesos only (no centavos)")).toBeInTheDocument();
     expect(updateQueueSettings).not.toHaveBeenCalled();
@@ -99,7 +99,7 @@ describe("queue settings", () => {
     fireEvent.change(courtFee, { target: { value: "80" } });
     fireEvent.change(gameRate, { target: { value: "30" } });
     await act(async () => {
-      fireEvent.click(within(dialog).getByRole("button", { name: "Save Billing" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Save prices" }));
     });
     expect(updateQueueSettings).toHaveBeenCalledWith("q1", { courtFee: 80, gameRate: 30 });
     expect(within(dialog).getByText("Billing setup saved.")).toBeInTheDocument();

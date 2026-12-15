@@ -108,7 +108,7 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Add Player" }))[0]);
-    const dialog = screen.getByRole("dialog", { name: "Add Players" });
+    const dialog = screen.getByRole("dialog", { name: "Add players" });
     fireEvent.change(within(dialog).getByLabelText("Player name"), { target: { value: "  Pedro " } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add to list" }));
     const skills = within(dialog).getByRole("radiogroup", { name: "Skill level for Pedro" });
@@ -126,7 +126,7 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Add Player" }))[0]);
-    const dialog = screen.getByRole("dialog", { name: "Add Players" });
+    const dialog = screen.getByRole("dialog", { name: "Add players" });
     fireEvent.change(within(dialog).getByLabelText("Player name"), { target: { value: "Pedro" } });
     const nextSkill = within(dialog).getByRole("radiogroup", { name: "Skill level for the next player" });
     fireEvent.click(within(nextSkill).getByRole("radio", { name: "Advanced" }));
@@ -141,7 +141,7 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Add Player" }))[0]);
-    const dialog = screen.getByRole("dialog", { name: "Add Players" });
+    const dialog = screen.getByRole("dialog", { name: "Add players" });
     expect(within(dialog).getByRole("tab", { name: "Type names" })).toHaveAttribute("aria-selected", "true");
     fireEvent.click(within(dialog).getByRole("tab", { name: "QR check-in" }));
 
@@ -153,7 +153,7 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Add Player" }))[0]);
-    const dialog = screen.getByRole("dialog", { name: "Add Players" });
+    const dialog = screen.getByRole("dialog", { name: "Add players" });
     expect(within(dialog).getByRole("button", { name: "Add players" })).toBeDisabled();
     expect(bulkAddPlayers).not.toHaveBeenCalled();
   });
@@ -163,7 +163,7 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Add Player" }))[0]);
-    const dialog = screen.getByRole("dialog", { name: "Add Players" });
+    const dialog = screen.getByRole("dialog", { name: "Add players" });
     fireEvent.paste(within(dialog).getByLabelText("Player name"), {
       clipboardData: { getData: () => "1. Clark\n2. Diego\n3. juan\nclark" },
     });
@@ -190,7 +190,7 @@ describe("queue page players", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click((await screen.findAllByRole("button", { name: "Add Player" }))[0]);
-    const dialog = screen.getByRole("dialog", { name: "Add Players" });
+    const dialog = screen.getByRole("dialog", { name: "Add players" });
     fireEvent.change(within(dialog).getByLabelText("Player name"), { target: { value: "Pedro" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Add to list" }));
     await act(async () => {
@@ -199,6 +199,21 @@ describe("queue page players", () => {
 
     expect(await screen.findByText("Add at most 100 players at a time")).toBeInTheDocument();
     expect(within(screen.getByRole("dialog")).getByText("Pedro")).toBeInTheDocument();
+  });
+
+  it("Esc closes only the dialog in front", async () => {
+    renderApp(routes, "/queue/q1");
+    fireEvent.click(await screen.findByRole("button", { name: "Expand players" }));
+    const table = screen.getByRole("dialog", { name: "Players" });
+    fireEvent.click(within(table).getByRole("button", { name: "Remove Juan" }));
+    expect(screen.getByRole("alertdialog", { name: "Remove Juan?" })).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(table).toBeInTheDocument();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(table).not.toBeInTheDocument();
   });
 
   it("removes a player after confirming", async () => {
@@ -210,7 +225,7 @@ describe("queue page players", () => {
     expect(within(sidebar).queryByRole("button", { name: "Remove Juan" })).not.toBeInTheDocument();
     fireEvent.click(within(sidebar).getByRole("button", { name: "Show details for Juan" }));
     fireEvent.click(within(sidebar).getByRole("button", { name: "Remove Juan" }));
-    expect(screen.getByText("Remove Juan from the queue?")).toBeInTheDocument();
+    expect(screen.getByText("Remove Juan?")).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Remove Player" }));
     });

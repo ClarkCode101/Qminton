@@ -148,13 +148,15 @@ describe("starting and queueing matches", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Match Log (15)" }));
     const log = screen.getByRole("list", { name: "Recent results" });
-    expect(within(log).getByText("Finished")).toBeInTheDocument();
     expect(within(log).getByText("Court 1")).toBeInTheDocument();
     expect(within(log).getByText("Cancelled")).toBeInTheDocument();
     expect(within(log).getByText("Coming up #2")).toBeInTheDocument();
     expect(within(log).getByText("Queued match cancelled by operator")).toBeInTheDocument();
-    expect(within(log).getAllByText((_, element) => element?.tagName === "P" && element.textContent === "Eve + Fay vs Gus + Hal")).toHaveLength(2);
-    expect(within(log).getByText("· No result")).toBeInTheDocument();
+    expect(within(log).getAllByText("Eve + Fay")).toHaveLength(2);
+    expect(within(log).getAllByText("Gus + Hal")).toHaveLength(2);
+    // Only the finished match has a result, and nobody is marked as the winner.
+    expect(within(log).getAllByText("No result")).toHaveLength(1);
+    expect(within(log).queryByText("Won!")).not.toBeInTheDocument();
   });
 
   it("finishes the game on a court and shows the result", async () => {
@@ -218,7 +220,7 @@ describe("starting and queueing matches", () => {
     renderApp(routes, "/queue/q1");
 
     fireEvent.click(await screen.findByRole("button", { name: "Match Log (1)" }));
-    expect(screen.getByText("· Team 1 won")).toBeInTheDocument();
+    expect(screen.getByText("Won!").parentElement).toHaveTextContent("Eve + Fay Won!");
     fireEvent.click(screen.getByRole("button", { name: "Change result of Eve + Fay vs Gus + Hal" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Gus + Hal won" }));
@@ -332,7 +334,7 @@ describe("starting and queueing matches", () => {
     const upNext = await screen.findByRole("region", { name: "Up Next" });
     expect(within(upNext).getByText("2 matches")).toBeInTheDocument();
     fireEvent.click(within(upNext).getByRole("button", { name: "View all" }));
-    const dialog = screen.getByRole("dialog", { name: "Matches waiting" });
+    const dialog = screen.getByRole("dialog", { name: "Up next" });
     expect(within(dialog).getByRole("button", { name: "Remove queued match 2" })).toBeInTheDocument();
   });
 

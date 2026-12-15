@@ -70,7 +70,6 @@ export function PlannedSession({ queue }: { queue: Queue }) {
           target="signups"
           existingNames={signups.map((signup) => signup.name)}
           queueId={queue.id}
-          queueName={queue.name}
           onAdd={async (people) => {
             await addSignups.mutateAsync(people);
             setShowAdd(false);

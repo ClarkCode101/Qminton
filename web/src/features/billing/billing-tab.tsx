@@ -3,7 +3,6 @@ import { useDeferredValue, useEffect, useState } from "react";
 import "@/components/skeu-fonts.css";
 import skeu from "@/components/skeu.module.css";
 import { BillingActivity } from "@/features/billing/billing-activity";
-import { BillingModal } from "@/features/billing/billing-modal";
 import type { BillingOverlay } from "@/features/billing/billing-nav";
 import {
   billingCsvFileName,
@@ -19,7 +18,7 @@ import {
   type RosterSort,
 } from "@/features/billing/billing-roster";
 import { BillingRosterList } from "@/features/billing/billing-roster-list";
-import { BillingSetupForm } from "@/features/billing/billing-setup-form";
+import { BillingSetupDialog } from "@/features/billing/billing-setup-dialog";
 import { BillingToolbar } from "@/features/billing/billing-toolbar";
 import { AdjustmentDialog, SplitFeeDialog } from "@/features/billing/billing-tools";
 import styles from "@/features/billing/billing.module.css";
@@ -28,7 +27,6 @@ import { UndoPaymentDialog } from "@/features/billing/payment-dialogs";
 import type { useBillingActions } from "@/features/billing/use-billing";
 import type { BillingSetupOutput } from "@/features/queues/queue-form-schema";
 import { useToast } from "@/hooks/use-toast";
-import { formatCurrency } from "@/lib/format";
 import type { LedgerEntry, PaymentMethod } from "@/services/billing";
 import type { Player } from "@/services/players";
 import type { Queue } from "@/services/queues";
@@ -308,21 +306,7 @@ export function BillingTab({ queue, players, ledger, actions, onSaveBillingSetup
       )}
 
       {overlay === "setup" && (
-        <BillingModal
-          title="Billing setup"
-          description="Court fee and shuttle rate. Open this when pricing needs to change."
-          badge={`${formatCurrency(queue.court_fee)} + ${formatCurrency(queue.game_rate)}/game`}
-          onClose={closeOverlay}
-          maxWidthClassName="max-w-xl"
-        >
-          <div className="mb-4 rounded-2xl border border-sky-200 bg-sky-50/80 p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-700">Formula</p>
-            <p className="mt-2 text-sm text-slate-600">
-              Total billed = one-time court fee + (games played x shuttle rate) + manual adjustments.
-            </p>
-          </div>
-          <BillingSetupForm courtFee={queue.court_fee} gameRate={queue.game_rate} onSave={onSaveBillingSetup} />
-        </BillingModal>
+        <BillingSetupDialog courtFee={queue.court_fee} gameRate={queue.game_rate} onSave={onSaveBillingSetup} onClose={closeOverlay} />
       )}
 
       {overlay === "adjust" && (

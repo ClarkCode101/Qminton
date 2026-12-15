@@ -1,0 +1,84 @@
+/*
+ * What is inside the Billing tab's dialogs. The clipboard itself and the
+ * handwritten text boxes: components/clipboard-dialog.module.css.
+ */
+/* ---------- printed form, handwritten answers ---------- */
+.label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 700; }
+.write { composes: write from "../../components/clipboard-dialog.module.css"; }
+.key { composes: key from "../../components/clipboard-dialog.module.css"; }
+.error { display: block; margin-top: 5px; color: #b91c1c; font-size: 14px; font-weight: 600; line-height: 1.3; }
+.two { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; align-items: start; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-bottom: 4px; }
+.choices .key[aria-pressed="true"] { transform: translateY(3px); }
+.choices .charge[aria-pressed="true"] { color: #fff; background: linear-gradient(#1c48b3, #2563eb 60%, #3b7bf5); box-shadow: inset 0 2px 4px rgba(8, 28, 90, 0.45), 0 0 0 1px #1a46ab; }
+.choices .refund[aria-pressed="true"] { color: #3f2a00; background: linear-gradient(#e3a41c, #f7b92f 60%, #fbc544); box-shadow: inset 0 2px 4px rgba(90, 55, 0, 0.45), 0 0 0 1px #a86f05; }
+.sum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding-top: 12px; border-top: 2px dashed #a9a597; font-weight: 650; font-variant-numeric: tabular-nums; }
+.sum > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.sum strong { font-weight: 850; }
+.sum small { flex: 1 1 100%; color: var(--soft); font-size: 14px; font-weight: 500; }
+
+/* ---------- lists of players ---------- */
+.write.pickKey { min-height: 54px; height: auto; padding: 6px 12px; cursor: pointer; }
+.pickKey > span { flex: 1; min-width: 0; }
+.pickKey b { display: block; overflow: hidden; font-size: 17px; font-weight: 700; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.pickKey small, .option small, .check small { flex: none; color: var(--soft); font-size: 14px; }
+.pickKey svg { flex: none; color: var(--soft); }
+.pickKey[aria-expanded="true"] svg { rotate: 180deg; }
+.options { overflow: hidden; margin-top: 8px; border: 1px solid #cfc9bb; border-radius: 6px; background: #fff; }
+.options .write { border-width: 0 0 2px; border-radius: 0; }
+.list { max-height: 240px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #c5bfb1 transparent; }
+.option { display: flex; width: 100%; min-height: 46px; align-items: center; justify-content: space-between; gap: 12px; padding: 0 14px; border-bottom: 1px solid #e4e6ec; text-align: left; }
+.option > span, .check > span { flex: 1; min-width: 0; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.option:hover, .check:hover { background: #f6f3ea; }
+.option[aria-selected="true"], .check:has(input:checked) { background: #e6efff; }
+.option.option:focus-visible { outline-offset: -3px; }
+.none { grid-column: 1 / -1; padding: 24px 14px; color: var(--soft); text-align: center; }
+.listHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.listHead .label { margin: 0; }
+.link { min-height: 40px; padding: 0 10px; border-radius: 8px; color: #1d4ed8; font-weight: 650; }
+.link:hover:not(:disabled) { background: #ebe8de; }
+.link:disabled { color: #76705f; cursor: not-allowed; }
+.checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 206px; margin-top: 6px; overflow-y: auto; border-top: 1px solid #e4e6ec; scrollbar-width: thin; scrollbar-color: #c5bfb1 transparent; }
+.check { display: flex; min-width: 0; min-height: 48px; align-items: center; gap: 11px; padding: 0 12px; border-bottom: 1px solid #e4e6ec; cursor: pointer; }
+
+/* ---------- prices: two price tags ---------- */
+.tags { display: grid; gap: 16px; }
+.tag { filter: drop-shadow(0 2px 3px rgba(60, 35, 5, 0.4)); }
+.tagCard { position: relative; display: flex; align-items: center; gap: 14px; padding: 16px 16px 16px 50px; background: linear-gradient(95deg, #ecd5a4, #f6e6c1 30%, #f1dcae); clip-path: polygon(24px 0, 100% 0, 100% 100%, 24px 100%, 0 calc(100% - 26px), 0 26px); }
+/* the punched hole with its ring */
+.tagCard::before { content: ""; position: absolute; left: 14px; top: 50%; width: 24px; height: 24px; margin-top: -12px; border: 5px solid #b98846; border-radius: 50%; background: #fffefb; box-shadow: inset 0 1px 2px rgba(60, 35, 5, 0.6); }
+.tagCard label { flex: 1; min-width: 0; font-size: 18px; font-weight: 800; line-height: 1.25; }
+.tagCard small { display: block; color: #5b4a28; font-size: 14px; font-weight: 550; }
+.tagCard .write { flex: none; width: 128px; height: 54px; background: #fffdf5; font-size: 20px; font-weight: 700; }
+.tagCard .write input { font-size: 27px; font-weight: 700; }
+.note { color: var(--soft); font-size: 15px; line-height: 1.4; }
+.saved { color: #15803d; font-weight: 700; }
+.failed { color: #b91c1c; font-weight: 700; }
+
+/* ---------- payments: a record book ---------- */
+.bookTop { flex: none; display: flex; gap: 12px; padding: 6px 22px 14px; }
+.bookTop .write { flex: 1; min-width: 0; }
+.book { composes: scroll from "../../components/clipboard-dialog.module.css"; border-top: 1px solid #d9d3c3; }
+.book:focus-visible { outline: 3px solid #2563eb; outline-offset: -3px; }
+.day { position: sticky; top: 0; z-index: 1; padding: 7px 22px; background: #ece5d3; font-size: 14.5px; font-weight: 750; box-shadow: 0 1px 0 #d0c7b1; }
+.entry { display: grid; grid-template: "time who note amount" / 96px minmax(0, 1fr) minmax(0, 1.5fr) auto; align-items: center; column-gap: 16px; min-height: 50px; padding: 7px 22px 7px 0; border-bottom: 1px solid #cfdcec; background: linear-gradient(#e7a9a4 0 0) 96px 0 / 1px 100% no-repeat; }
+.entry time { grid-area: time; padding-right: 10px; color: var(--soft); font-size: 14px; text-align: right; white-space: nowrap; }
+.entry b { grid-area: who; overflow-wrap: anywhere; font-weight: 700; line-height: 1.25; }
+.entry p { grid-area: note; min-width: 0; color: var(--soft); font-size: 14.5px; line-height: 1.3; overflow-wrap: anywhere; }
+.entry p span { color: var(--ink); font-weight: 650; }
+.entry strong { grid-area: amount; min-width: 72px; font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.entry .paid { color: #15803d; }
+.entry .back { color: #b91c1c; }
+
+@media (max-width: 620px) {
+  .two, .checks { grid-template-columns: minmax(0, 1fr); }
+  .tagCard { gap: 10px; padding-right: 12px; }
+  .tagCard .write { width: 112px; }
+  .bookTop { flex-wrap: wrap; padding-inline: 16px; }
+  .bookTop .write { flex: 1 1 100%; }
+  .bookTop .key { flex: 1; }
+  .day { padding-inline: 16px; }
+  .entry { grid-template: "time who amount" auto "time note amount" auto / 78px minmax(0, 1fr) auto; column-gap: 12px; padding-right: 16px; background-position: 78px 0; }
+  .entry time { padding-right: 6px; font-size: 13px; }
+  .entry strong { min-width: 0; }
+}

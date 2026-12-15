@@ -9,7 +9,7 @@ export type PlayerStatus =
   | { type: "ready" };
 
 export type PlayerStatusType = PlayerStatus["type"];
-export type PlayerFilter = "all" | "ready" | "paused" | "resting" | "queued";
+export type PlayerFilter = "all" | "ready" | "paused" | "resting" | "queued" | "playing";
 
 export const SKILL_LABELS: Record<SkillLevel, string> = {
   beginner: "Beginner",
@@ -45,6 +45,7 @@ export const FILTER_OPTIONS: { value: PlayerFilter; label: string }[] = [
   { value: "paused", label: "On Break" },
   { value: "resting", label: "Resting" },
   { value: "queued", label: "Up Next" },
+  { value: "playing", label: "Playing" },
 ];
 
 // Ready first, players on court last (old MAIN_LIST_STATUS_PRIORITY).
@@ -109,12 +110,11 @@ export function getVisiblePlayers(players: Player[], searchQuery: string, filter
     );
 }
 
-// How many players are in each filter (for the filter chips).
+// How many players are in each filter (for the filter tabs).
 export function countPlayersByFilter(players: Player[]): Record<PlayerFilter, number> {
-  const counts: Record<PlayerFilter, number> = { all: players.length, ready: 0, paused: 0, resting: 0, queued: 0 };
+  const counts: Record<PlayerFilter, number> = { all: players.length, ready: 0, paused: 0, resting: 0, queued: 0, playing: 0 };
   for (const player of players) {
-    const type = getPlayerStatus(player).type;
-    if (type !== "playing") counts[type] += 1;
+    counts[getPlayerStatus(player).type] += 1;
   }
   return counts;
 }

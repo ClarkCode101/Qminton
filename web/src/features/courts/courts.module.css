@@ -32,8 +32,10 @@
   min-height: 0; overflow-y: auto; display: grid; gap: var(--gap); margin: -4px -12px 0 -4px; padding: 4px 12px 10px 4px;
   grid-auto-rows: minmax(196px, var(--tallest)); align-content: safe center; grid-template-columns: repeat(var(--shown), minmax(0, 1fr)); scrollbar-width: thin;
 }
-/* In the "View all courts" overlay: fixed height, as many per row as fit. */
-.overlayCourts { --skeu-font: "Archivo Variable", "Segoe UI", sans-serif; display: grid; gap: 18px; grid-auto-rows: 290px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); padding-bottom: 8px; font-family: var(--skeu-font); }
+/* "View all courts": the whole floor; courts have a fixed height, as many per row as fit. */
+.allCourts { position: fixed; inset: 0; z-index: 50; overflow-y: auto; padding: 18px 20px 24px; }
+.allCourtsHead { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 20px; }
+.overlayCourts { display: grid; gap: 18px; grid-auto-rows: 290px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); padding-bottom: 8px; font-family: var(--skeu-font); }
 
 .court {
   container-type: size; position: relative; min-height: 0; border-radius: 10px; color: #f1f6ec;

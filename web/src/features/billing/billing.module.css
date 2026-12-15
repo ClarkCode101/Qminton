@@ -113,6 +113,9 @@
 .line { flex: none; display: flex; justify-content: space-between; gap: 14px; padding: 3px 0; font-variant-numeric: tabular-nums; }
 .line span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .line small { display: block; color: var(--soft); font-size: 13px; font-weight: 500; }
+/* a quiet line among the charges, not a box */
+.addLine { flex: none; align-self: flex-start; min-height: 40px; margin-left: -8px; padding: 0 8px; border-radius: 8px; color: #1d4ed8; font-size: 15px; font-weight: 650; text-align: left; }
+.addLine:hover { background: #ebe8de; }
 .paidLine { color: #15803d; font-weight: 650; }
 .sumLine { margin-top: 8px; padding-top: 8px; border-top: 2px dashed #a9a597; font-weight: 800; }
 .push { flex: 1; min-height: 10px; }

@@ -592,6 +592,31 @@ height stops at 60% of its width + 110px (header and buttons) and the courts sit
   size and a wider tag (`longName` / `veryLongName`). Only names like "John Christopher Santos" on the narrowest
   courts (5–6 courts, iPad sideways, players shown) still end in "…". Courts tab + View all courts; not the display.
 
+### 🧪 Billing windows in the skeuomorphic look (owner, 2026-12-15; committed, owner pushes and tests)
+Frontend only, same rules and RPCs. The five Billing windows that still had the old look are now a sheet of paper on a
+clipboard (`clipboard-dialog.tsx` + `billing-dialogs.module.css`); typed text looks handwritten (Kalam).
+- **Payment activity** = ruled record book: entries grouped by day, no sideways scroll on phones (was a wide table).
+- **Billing setup** = two price tags, "Save prices"; the Formula box is gone; note: new prices don't change past charges.
+  `billing-setup-form.tsx` → `billing-setup-dialog.tsx`.
+- **Charge or refund**, **Split a fee**, **Undo payment**: Cancel / save stay in view while the rest scrolls; the player
+  picker opens inside the page.
+- Checked at 1280×800, 390×844 and 844×390 with fake data. Tests: 239.
+- Receipt (owner: the "Charge or refund" box was distracting): now a quiet blue line "+ Charge or refund" among the
+  charges, where the new line gets printed. The only box left at the bottom is "Undo ₱N payment", when there is one.
+
+### 🧪 Session windows in the skeuomorphic look, group A (owner, 2026-12-15; mockup approved; committed, owner pushes and tests)
+Frontend only, same rules, hooks and RPCs.
+- `components/clipboard-dialog.tsx` = the shared dialog (replaces `billing-modal.tsx`); **Esc closes only the dialog in
+  front** (it used to close the one behind too).
+- Add players (sign-in sheet; QR check-in = taped card + a switch), Match log (score sheet), Custom match (name tags on a
+  court), Up next (numbered slips), the table of all players (`players-table.tsx`, new "Playing" tab; replaces
+  `player-list-panel.tsx` + `player-card.tsx`), All courts (full gym floor), confirm dialogs and Reset matchmaking (red
+  key). Most wins = a wooden honor board with brass plates for the top three. Queues / More popups = black console.
+- Shorter text: "Remove Ana?" and the reset message.
+- Checked at 1366×768, 820×1180, 390×844, 844×390 with fake data. Tests: 240.
+- Still the old look: **B** landing, New Queue + date picker, planned session, Who came?, Edit / Rename, empty home;
+  **C** public sign-up page, TV display, Display QR; **D** toasts, loading / error screens.
+
 ### ⚠️ Cloudflare deploys had stopped (found 2026-12-15)
 `qminton.pages.dev` stayed on `352ead9` (2026-10-21): no build started for any later push, so nothing from Custom match
 on was live. The code builds fine from a clean clone. The owner reconnected Cloudflare and GitHub on 2026-12-15.

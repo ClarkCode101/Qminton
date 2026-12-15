@@ -79,6 +79,6 @@ describe("player status", () => {
     ];
     expect(getVisiblePlayers(players, " jua ", "all").map((entry) => entry.player.name)).toEqual(["Juan", "Juana"]);
     expect(getVisiblePlayers(players, "", "paused").map((entry) => entry.player.name)).toEqual(["Juana"]);
-    expect(countPlayersByFilter(players)).toEqual({ all: 4, ready: 1, paused: 1, resting: 1, queued: 0 });
+    expect(countPlayersByFilter(players)).toEqual({ all: 4, ready: 1, paused: 1, resting: 1, queued: 0, playing: 1 });
   });
 });

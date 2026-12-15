@@ -1,4 +1,4 @@
-import { act, fireEvent, screen } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CheckInPanel } from "@/features/check-in/check-in-panel";
@@ -16,7 +16,7 @@ describe("QR check-in panel", () => {
   });
 
   function show() {
-    renderApp([{ path: "/", element: <CheckInPanel queueId="q1" queueName="Saturday" /> }], "/");
+    renderApp([{ path: "/", element: <CheckInPanel queueId="q1" /> }], "/");
   }
 
   // The link isn't printed any more; "Copy link" puts it on the clipboard.
@@ -37,12 +37,14 @@ describe("QR check-in panel", () => {
     expect(await copiedLink()).toBe(`${window.location.origin}/join/tok-1`);
 
     vi.mocked(setCheckIn).mockResolvedValue({ ...closed, is_open: true });
+    const checkInSwitch = screen.getByRole("switch", { name: "Check-in" });
+    expect(checkInSwitch).not.toBeChecked();
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Open check-in" }));
+      fireEvent.click(checkInSwitch);
     });
     expect(setCheckIn).toHaveBeenLastCalledWith("q1", { open: true });
     // Status flips (the toast says it too).
-    expect(await screen.findByRole("button", { name: "Close check-in" })).toBeInTheDocument();
+    await waitFor(() => expect(checkInSwitch).toBeChecked());
   });
 
   it("makes a new code after confirming", async () => {

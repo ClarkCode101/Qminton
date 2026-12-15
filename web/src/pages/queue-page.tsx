@@ -236,7 +236,6 @@ export function QueuePage() {
         <AddPlayerModal
           existingNames={players.map((player) => player.name)}
           queueId={queue.id}
-          queueName={queue.name}
           onAdd={async (newPlayers) => {
             // One call for 1 or many (names already in the queue are skipped).
             await actions.bulkAdd.mutateAsync(newPlayers);
@@ -248,8 +247,8 @@ export function QueuePage() {
 
       {playerToRemove && (
         <ConfirmActionModal
-          title="Remove player?"
-          message={`Remove ${playerToRemove.name} from the queue?`}
+          title={`Remove ${playerToRemove.name}?`}
+          message="They leave the queue. Any unpaid balance stays in Billing."
           confirmLabel="Remove Player"
           tone="danger"
           busy={actions.remove.isPending}

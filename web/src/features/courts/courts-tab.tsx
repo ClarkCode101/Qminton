@@ -1,7 +1,5 @@
 import { useEffect } from "react";
 
-import { CloseButton } from "@/components/close-button";
-import { OverlayPanel } from "@/components/overlay-panel";
 import "@/components/skeu-fonts.css";
 import skeu from "@/components/skeu.module.css";
 import { CourtMats } from "@/features/courts/court-mat";
@@ -9,11 +7,11 @@ import styles from "@/features/courts/courts.module.css";
 import { CourtsToolbar } from "@/features/courts/courts-toolbar";
 import type { CourtsView } from "@/features/courts/use-courts-view";
 import { LeaderboardPanel } from "@/features/matchmaking/leaderboard-panel";
-import { MatchLogList } from "@/features/matchmaking/match-log";
+import { MatchLogDialog } from "@/features/matchmaking/match-log";
 import { buildCourtViews, getMatchActionState, getQueuedMatches } from "@/features/matchmaking/match-view";
 import { UpNextOverlay, UpNextSection } from "@/features/matchmaking/up-next";
 import { PlayerClipboard } from "@/features/players/player-clipboard";
-import { PlayerListPanel } from "@/features/players/player-list-panel";
+import { PlayersTable } from "@/features/players/players-table";
 import type { MatchWithPlayers, WinnerTeam } from "@/services/matches";
 import type { Player } from "@/services/players";
 import type { Queue } from "@/services/queues";
@@ -81,18 +79,18 @@ export function CourtsTab({
   const freeCourts = courts.filter((court) => court.status === "available").length;
   const matchAction = getMatchActionState(players, queue.game_mode, freeCourts, queuedMatches.length);
 
-  // Escape closes the players table or the slid-in clipboard (the other overlays do it themselves).
-  const isPlayersExpanded = overlay === "players";
+  // Escape closes All courts or the slid-in clipboard (the other overlays do it themselves).
+  const isCourtsOpen = overlay === "courts";
   useEffect(() => {
-    if (!isPlayersExpanded && !isListOpen) return;
+    if (!isCourtsOpen && !isListOpen) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
-      if (isPlayersExpanded) setOverlay(null);
+      if (isCourtsOpen) setOverlay(null);
       else closeList();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [isPlayersExpanded, isListOpen, setOverlay, closeList]);
+  }, [isCourtsOpen, isListOpen, setOverlay, closeList]);
 
   const closeOverlay = () => setOverlay(null);
   const playerHandlers = { players, onAdd: onShowAddPlayer, onRemove: onRemovePlayer, onTogglePause, onMoveToBottom };
@@ -133,40 +131,36 @@ export function CourtsTab({
       )}
 
       {overlay === "match-log" && (
-        <OverlayPanel eyebrow="Match Log" title="Recent results" maxWidthClassName="max-w-3xl" onClose={closeOverlay}>
-          <MatchLogList
-            matches={matchLog}
-            mode={queue.game_mode}
-            onPlayAgain={(match) => {
-              closeOverlay();
-              onPlayAgain(match);
-            }}
-            onSetWinner={onSetMatchWinner}
-          />
-        </OverlayPanel>
+        <MatchLogDialog
+          matches={matchLog}
+          mode={queue.game_mode}
+          onPlayAgain={(match) => {
+            closeOverlay();
+            onPlayAgain(match);
+          }}
+          onSetWinner={onSetMatchWinner}
+          onClose={closeOverlay}
+        />
       )}
 
       {overlay === "leaderboard" && <LeaderboardPanel queueId={queue.id} players={players} onClose={closeOverlay} />}
 
+      {/* The whole gym floor, no frame. */}
       {overlay === "courts" && (
-        <OverlayPanel
-          eyebrow="Live Courts"
-          title={queue.name}
-          description="Expanded view for all active courts."
-          maxWidthClassName="max-w-6xl"
-          onClose={closeOverlay}
-        >
-          <CourtMats courts={courts} onFinish={onFinishCourt} onRematch={onRematchCourt} layout="scroll" />
-        </OverlayPanel>
-      )}
-
-      {isPlayersExpanded && (
-        <div className="fixed inset-0 z-50 flex justify-center bg-slate-950/35 p-3 backdrop-blur-sm sm:p-4" onClick={closeOverlay}>
-          <div className="h-full w-full max-w-5xl" onClick={(event) => event.stopPropagation()}>
-            <PlayerListPanel {...playerHandlers} headerActions={<CloseButton label="Close expanded players" onClick={closeOverlay} />} />
+        <div role="dialog" aria-modal="true" aria-label="All courts" className={`${skeu.floor} ${styles.allCourts}`}>
+          <div className={styles.allCourtsHead}>
+            <div className={skeu.plate}>
+              <h1>All courts</h1>
+            </div>
+            <button type="button" onClick={closeOverlay} aria-label="Close all courts" className={skeu.key}>
+              ✕ Close
+            </button>
           </div>
+          <CourtMats courts={courts} onFinish={onFinishCourt} onRematch={onRematchCourt} layout="scroll" />
         </div>
       )}
+
+      {overlay === "players" && <PlayersTable {...playerHandlers} onClose={closeOverlay} />}
     </>
   );
 }

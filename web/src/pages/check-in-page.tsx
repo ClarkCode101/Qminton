@@ -227,7 +227,7 @@ function SignupForm({
       />
       <div>
         <p className="mb-2 text-sm font-semibold text-slate-700">{title ? "Their skill level" : "Your skill level"}</p>
-        <SkillSegmented value={skill} onChange={setSkill} label={title ? "Their skill level" : "Your skill level"} fill="always" />
+        <SkillSegmented value={skill} onChange={setSkill} label={title ? "Their skill level" : "Your skill level"} />
       </div>
       {join.isError && (
         <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm font-medium text-rose-700">
@@ -381,7 +381,7 @@ function CheckInView({
 
         <div>
           <p className="mb-2 text-sm font-semibold text-slate-700">Your skill level</p>
-          <SkillSegmented value={skill} onChange={setSkill} label="Your skill level" fill="always" />
+          <SkillSegmented value={skill} onChange={setSkill} label="Your skill level" />
         </div>
 
         {join.isError && (

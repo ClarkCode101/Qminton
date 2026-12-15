@@ -1,77 +1,87 @@
-import { OverlayPanel } from "@/components/overlay-panel";
+import { useEffect, useId } from "react";
+
+import skeu from "@/components/skeu.module.css";
 import { buildLeaderboard, formatWinRate, MIN_GAMES_FOR_RATE } from "@/features/matchmaking/leaderboard";
+import styles from "@/features/matchmaking/match-windows.module.css";
 import { useMatchResults } from "@/features/matchmaking/use-matchmaking";
 import type { Player } from "@/services/players";
 
-// Leaderboard overlay (owner, 2026-10-30): who won the most this session.
-// Results come from the "Team 1 won" / "Team 2 won" buttons on the courts.
+// Places 1 to 3: gold, silver, bronze.
+const MEDALS = ["", styles.silver, styles.bronze];
+
+// Leaderboard (owner, 2026-10-30): who won the most this session, on a wooden
+// honor board. Results come from the "Won" buttons on the courts.
 export function LeaderboardPanel({ queueId, players, onClose }: { queueId: string; players: Player[]; onClose: () => void }) {
+  const titleId = useId();
   const resultsQuery = useMatchResults(queueId, { enabled: true });
   const names = new Map(players.map((player) => [player.id, player.name]));
   const rows = resultsQuery.data ? buildLeaderboard(resultsQuery.data, names) : [];
 
-  return (
-    <OverlayPanel eyebrow="Leaderboard" title="Most wins" maxWidthClassName="max-w-xl" onClose={onClose}>
-      {resultsQuery.isError ? (
-        <div role="alert" className="py-8 text-center text-sm text-slate-600">
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
+  const renderContent = () => {
+    if (resultsQuery.isError) {
+      return (
+        <div role="alert" className={styles.honorEmpty}>
           <p>Could not load the results. Check your connection and try again.</p>
-          <button
-            type="button"
-            onClick={() => void resultsQuery.refetch()}
-            className="mt-3 inline-flex min-h-9 items-center rounded-xl border border-sky-200 bg-white px-4 font-semibold text-sky-700 transition-colors hover:bg-sky-50 cursor-pointer"
-          >
+          <button type="button" onClick={() => void resultsQuery.refetch()} className={skeu.key}>
             Try again
           </button>
         </div>
-      ) : resultsQuery.isPending ? (
-        <p className="py-10 text-center text-sm text-slate-500">Loading...</p>
-      ) : rows.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-sky-200 bg-sky-50/40 px-4 py-10 text-center text-sm text-slate-500">
-          No results yet. Tap &quot;Team 1 won&quot; or &quot;Team 2 won&quot; when a game ends.
+      );
+    }
+    if (resultsQuery.isPending) return <p className={styles.honorEmpty}>Loading...</p>;
+    if (rows.length === 0) {
+      return <p className={styles.honorEmpty}>No results yet. Tap &quot;Won&quot; under the winning team when a game ends.</p>;
+    }
+    return (
+      <>
+        <div role="table" aria-label="Most wins" className={styles.table}>
+          <div role="row" className={`${styles.rank} ${styles.columns}`}>
+            <span role="columnheader" aria-label="Place" />
+            <span role="columnheader">Player</span>
+            <span role="columnheader">Wins</span>
+            <span role="columnheader">W-L</span>
+            <span role="columnheader">Win %</span>
+          </div>
+          <div role="rowgroup" className={styles.ranks}>
+            {rows.map((row) => (
+              <div key={row.playerId} role="row" className={`${styles.rank} ${row.rank <= 3 ? styles.brass : ""}`}>
+                <span role="cell">{row.rank <= 3 ? <span className={`${styles.medal} ${MEDALS[row.rank - 1]}`}>{row.rank}</span> : row.rank}</span>
+                <span role="cell">{row.name}</span>
+                <span role="cell">{row.wins}</span>
+                <span role="cell">
+                  {row.wins}-{row.losses}
+                </span>
+                <span role="cell">{formatWinRate(row.winRate)}</span>
+              </div>
+            ))}
+          </div>
         </div>
-      ) : (
-        <>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-slate-100 text-left text-[11px] uppercase tracking-[0.14em] text-slate-500">
-                <th className="w-10 py-2 font-semibold">#</th>
-                <th className="py-2 font-semibold">Player</th>
-                <th className="w-14 py-2 text-right font-semibold">Wins</th>
-                <th className="w-16 py-2 text-right font-semibold">W-L</th>
-                <th className="w-16 py-2 text-right font-semibold">Win %</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.playerId} className="border-b border-slate-100 last:border-0">
-                  <td className="py-2.5 tabular-nums text-slate-500">
-                    {row.rank <= 3 ? (
-                      <span
-                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                          row.rank === 1 ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"
-                        }`}
-                      >
-                        {row.rank}
-                      </span>
-                    ) : (
-                      <span className="pl-2">{row.rank}</span>
-                    )}
-                  </td>
-                  <td className="truncate py-2.5 font-semibold text-slate-900">{row.name}</td>
-                  <td className="py-2.5 text-right text-base font-black tabular-nums text-slate-900">{row.wins}</td>
-                  <td className="py-2.5 text-right tabular-nums text-slate-600">
-                    {row.wins}-{row.losses}
-                  </td>
-                  <td className="py-2.5 text-right tabular-nums text-slate-600">{formatWinRate(row.winRate)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-3 text-xs text-slate-500">
-            Only games with a result count. Win % shows from {MIN_GAMES_FOR_RATE} results.
-          </p>
-        </>
-      )}
-    </OverlayPanel>
+        <p className={styles.honorNote}>Only games with a result count. Win % shows from {MIN_GAMES_FOR_RATE} results.</p>
+      </>
+    );
+  };
+
+  return (
+    <div className={styles.shade} onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-labelledby={titleId} className={styles.honor} onClick={(event) => event.stopPropagation()}>
+        <div className={styles.panel}>
+          <div className={styles.honorHead}>
+            <h2 id={titleId}>Most wins</h2>
+            <button type="button" onClick={onClose} aria-label="Close Most wins">
+              ✕
+            </button>
+          </div>
+          {renderContent()}
+        </div>
+      </div>
+    </div>
   );
 }

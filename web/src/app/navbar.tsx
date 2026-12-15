@@ -43,19 +43,6 @@ interface Props {
   menuItems?: NavMenuItem[];
 }
 
-function ShortcutIcon({ children }: { children: ReactNode }) {
-  return (
-    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-      {children}
-    </svg>
-  );
-}
-
-const shortcutRowClass =
-  "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 cursor-pointer";
-
-const groupLabelClass = "px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500";
-
 // Floating bottom navbar (ported from the old Navbar): queue list, tabs, shortcuts.
 // A black control panel since 2026-11-24 (owner's skeuomorphic design). Each icon
 // has its name under it: clear on touch screens, where a hover label never shows.
@@ -199,7 +186,7 @@ export function Navbar({ queueId, activeTab, onTabChange, actions = [], menuItem
               </button>
             ))}
 
-            <div className="relative shrink-0">
+            <div className={styles.moreSlot}>
               <button
                 type="button"
                 onClick={() => {
@@ -221,78 +208,57 @@ export function Navbar({ queueId, activeTab, onTabChange, actions = [], menuItem
               </button>
 
               {showShortcuts && (
-                <div className="queue-list-panel absolute bottom-[calc(100%+0.75rem)] right-0 z-50 max-h-[calc(100dvh-7.5rem)] w-60 overflow-y-auto rounded-3xl border border-sky-200 bg-white p-2 shadow-[0_20px_40px_rgba(14,116,144,0.16)]">
+                <div className={`queue-list-panel ${styles.popup} ${styles.more}`}>
                   {/* No queue open (landing / empty home): only the account part. */}
                   {queueId && (
-                    <div role="group" aria-labelledby="more-display-label" className="border-b border-sky-100 pb-2">
-                      <p id="more-display-label" className={groupLabelClass}>
-                        Public display
-                      </p>
-                      <Link
-                        to={getQueueDisplayPath(queueId)}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={() => setShowShortcuts(false)}
-                        className={shortcutRowClass}
-                      >
-                        <ShortcutIcon>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M13.5 6H5.25A2.25 2.25 0 0 0 3 8.25v10.5A2.25 2.25 0 0 0 5.25 21h10.5A2.25 2.25 0 0 0 18 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25" />
-                        </ShortcutIcon>
-                        <span className="flex-1">Open display</span>
-                        <span className="text-[11px] font-medium text-slate-400">New tab</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowShortcuts(false);
-                          setShowDisplayQr(true);
-                        }}
-                        className={shortcutRowClass}
-                      >
-                        <ShortcutIcon>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 3.75h6v6h-6v-6Zm10.5 0h6v6h-6v-6Zm-10.5 10.5h6v6h-6v-6Z" />
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M14.25 14.25h2.25v2.25h-2.25zM18 18h2.25v2.25H18zM18 14.25h2.25M14.25 18v2.25" />
-                        </ShortcutIcon>
-                        Show QR code
-                      </button>
+                    <div role="group" aria-labelledby="more-display-label">
+                      <h3 id="more-display-label">Public display</h3>
+                      <div className={styles.rows}>
+                        <Link to={getQueueDisplayPath(queueId)} target="_blank" rel="noreferrer" onClick={() => setShowShortcuts(false)}>
+                          Open display <small>New tab</small>
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowShortcuts(false);
+                            setShowDisplayQr(true);
+                          }}
+                        >
+                          Show QR code
+                        </button>
+                      </div>
                     </div>
                   )}
 
                   {menuItems.length > 0 && (
-                    <div role="group" aria-labelledby="more-queue-label" className="border-b border-sky-100 py-2">
-                      <p id="more-queue-label" className={groupLabelClass}>
-                        This queue
-                      </p>
-                      {menuItems.map((item) => (
-                        <button
-                          key={item.label}
-                          type="button"
-                          disabled={item.disabled}
-                          onClick={() => {
-                            setShowShortcuts(false);
-                            item.onSelect();
-                          }}
-                          className={`${shortcutRowClass} ${item.tone === "danger" ? "text-rose-600!" : ""} ${item.phoneOnly ? styles.phoneOnly : ""}`}
-                        >
-                          {item.label}
-                        </button>
-                      ))}
+                    <div role="group" aria-labelledby="more-queue-label">
+                      <h3 id="more-queue-label">This queue</h3>
+                      <div className={styles.rows}>
+                        {menuItems.map((item) => (
+                          <button
+                            key={item.label}
+                            type="button"
+                            disabled={item.disabled}
+                            onClick={() => {
+                              setShowShortcuts(false);
+                              item.onSelect();
+                            }}
+                            className={`${item.tone === "danger" ? styles.danger : ""} ${item.phoneOnly ? styles.phoneOnly : ""}`}
+                          >
+                            {item.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
-                  <div className={queueId ? "pt-2" : undefined}>
-                    {email && (
-                      <p className="px-3 pb-1 pt-1 text-xs text-slate-500">
-                        Signed in as
-                        <span className="block truncate font-semibold text-slate-700" title={email}>
-                          {email}
-                        </span>
-                      </p>
-                    )}
-                    <button type="button" onClick={() => void signOut()} disabled={isSigningOut} className={shortcutRowClass}>
-                      <ShortcutIcon>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l-3 3m0 0 3 3m-3-3h12.75" />
-                      </ShortcutIcon>
+                  {email && (
+                    <p className={styles.account}>
+                      Signed in as <b title={email}>{email}</b>
+                    </p>
+                  )}
+                  <div className={styles.rows}>
+                    <button type="button" onClick={() => void signOut()} disabled={isSigningOut}>
                       {isSigningOut ? "Logging out…" : "Log out"}
                     </button>
                   </div>

@@ -49,8 +49,9 @@ export function MoreMenu({ label, items, className = "relative", placement = "be
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={isOpen}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
-          isOpen ? "bg-slate-100 text-slate-700" : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+        // Bigger on the cards of the Queues popup.
+        className={`inline-flex items-center justify-center rounded-full transition-colors cursor-pointer ${placement === "left" ? "h-11 w-11" : "h-8 w-8"} ${
+          isOpen ? "bg-black/10 text-slate-800" : "text-slate-600 hover:bg-black/5 hover:text-slate-800"
         }`}
       >
         <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -63,8 +64,8 @@ export function MoreMenu({ label, items, className = "relative", placement = "be
       {isOpen && (
         <div
           role="menu"
-          className={`queue-list-panel absolute z-30 w-48 overflow-hidden rounded-2xl border border-sky-200 bg-white p-1 shadow-[0_20px_40px_rgba(14,116,144,0.16)] ${
-            placement === "left" ? "right-10 top-1/2 -translate-y-1/2" : "right-0 top-9"
+          className={`queue-list-panel absolute z-30 w-48 overflow-hidden rounded-lg border border-[#cbbfa6] bg-[#fffdf3] p-1 shadow-[0_8px_18px_rgba(40,20,0,0.35)] ${
+            placement === "left" ? "right-11 top-1/2 -translate-y-1/2" : "right-0 top-9"
           }`}
         >
           {items.map((item) => (
@@ -77,8 +78,8 @@ export function MoreMenu({ label, items, className = "relative", placement = "be
                 setIsOpen(false);
                 item.onSelect();
               }}
-              className={`flex w-full items-center rounded-xl px-3 py-2 text-left text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
-                item.tone === "danger" ? "text-rose-600 hover:bg-rose-50" : "text-slate-700 hover:bg-slate-50"
+              className={`flex w-full items-center rounded-md px-3 py-2 text-left text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 ${
+                item.tone === "danger" ? "text-[#a11919] hover:bg-[#fbe4e4]" : "text-slate-800 hover:bg-[#f1ead8]"
               }`}
             >
               {item.label}

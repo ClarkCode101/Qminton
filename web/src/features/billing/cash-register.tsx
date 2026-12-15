@@ -200,6 +200,10 @@ export function CashRegister({
           {row.courtFeeTotal !== 0 && <Line label="Court fee" amount={row.courtFeeTotal} />}
           {row.shuttleTotal !== 0 && <Line label={`Shuttle, ${gamesLabel(row.player.games_played)}`} amount={row.shuttleTotal} />}
           {row.extras !== 0 && <Line label={row.extras > 0 ? "Extras" : "Refunds"} amount={row.extras} />}
+          {/* Where the new line will be printed. */}
+          <button type="button" onClick={() => onAdjust(row)} aria-label={`Charge or refund ${row.player.name}`} className={styles.addLine}>
+            + Charge or refund
+          </button>
           {row.payments.map((payment) => (
             <Line
               key={payment.id}
@@ -211,16 +215,13 @@ export function CashRegister({
           ))}
           {isPaid && <div className={styles.bigStamp}>Paid</div>}
           <div className={styles.push} />
-          <div className={styles.papers}>
-            <button type="button" onClick={() => onAdjust(row)} aria-label={`Charge or refund ${row.player.name}`}>
-              Charge or refund
-            </button>
-            {row.latestReversiblePaymentAmount > 0 && (
+          {row.latestReversiblePaymentAmount > 0 && (
+            <div className={styles.papers}>
               <button type="button" onClick={() => onUndo(row)} disabled={isSaving} aria-label={`Undo ${row.player.name}'s last payment`}>
-                Undo {formatCurrency(row.latestReversiblePaymentAmount)}
+                Undo {formatCurrency(row.latestReversiblePaymentAmount)} payment
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
     );

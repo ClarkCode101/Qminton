@@ -1,13 +1,16 @@
 import { Link } from "react-router";
 
+import nav from "@/app/navbar.module.css";
 import { MoreMenu } from "@/components/more-menu";
+import skeu from "@/components/skeu.module.css";
 import { sortQueues } from "@/features/queues/queue-list";
+import styles from "@/features/queues/queue-switcher-panel.module.css";
 import { useQueueSummaries } from "@/features/queues/use-queues";
 import { formatDateTime, formatRelativeDate, formatSessionDate } from "@/lib/format";
 import type { QueueSummary } from "@/services/queues";
 
 interface Props {
-  // The queue being viewed (pinned to the top, marked with a check); null on the empty home workspace.
+  // The queue being viewed (pinned to the top, in blue); null on the empty home workspace.
   currentQueueId: string | null;
   onOpenQueue: (queueId: string) => void;
   onNewQueue: () => void;
@@ -30,104 +33,71 @@ export function QueueSwitcherPanel({ currentQueueId, onOpenQueue, onNewQueue, on
   ];
 
   return (
-    // Phones: centered over the navbar, so it can't run off the right edge.
-    <div className="queue-list-panel absolute bottom-[calc(100%+0.75rem)] left-0 max-sm:left-1/2 max-sm:-translate-x-1/2 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-sky-200 bg-white shadow-[0_20px_40px_rgba(14,116,144,0.16)]">
-      <div className="flex items-center justify-between gap-2 border-b border-sky-100 px-4 py-3">
-        <h2 className="text-base font-bold text-slate-900">Queues</h2>
-        <button
-          type="button"
-          onClick={onNewQueue}
-          className="inline-flex h-8 shrink-0 items-center justify-center rounded-full bg-blue-600 px-3 text-xs font-semibold text-white transition-colors hover:bg-blue-700 cursor-pointer"
-        >
+    <div className={`queue-list-panel ${nav.popup} ${styles.panel}`}>
+      <div className={styles.head}>
+        <h2>Queues</h2>
+        <button type="button" onClick={onNewQueue} className={`${skeu.key} ${skeu.blue}`}>
           + New Queue
         </button>
       </div>
 
-      {/* Scrolls past ~4–5 queues. On short screens (phone sideways) it shrinks so
-          the header and "+ New Queue" stay on screen. */}
-      <div className="max-h-[max(4.5rem,min(18rem,calc(100dvh-14rem)))] overflow-y-auto p-2">
-        {isPending ? (
-          <div className="px-3 py-6 text-sm text-slate-500">Loading queues...</div>
-        ) : isError ? (
-          <div className="px-3 py-6 text-sm text-slate-500">
-            Could not load queues.{" "}
-            <button type="button" onClick={() => void refetch()} className="font-semibold text-blue-600 hover:underline cursor-pointer">
-              Try again
-            </button>
-          </div>
-        ) : queues.length === 0 ? (
-          <div className="px-3 py-6 text-sm text-slate-500">No queues yet.</div>
-        ) : (
-          <ul className="space-y-1">
-            {visibleQueues.map((queue) => {
-              const isCurrentQueue = queue.id === currentQueueId;
-
-              return (
-                <li
-                  key={queue.id}
-                  className={`relative flex items-center gap-1 rounded-2xl pr-1.5 transition-colors ${
-                    isCurrentQueue ? "bg-sky-50" : "hover:bg-slate-50"
-                  }`}
-                >
-                  {isCurrentQueue && <span aria-hidden="true" className="absolute inset-y-2.5 left-0 w-1 rounded-full bg-blue-600" />}
-                  <button
-                    type="button"
-                    onClick={() => onOpenQueue(queue.id)}
-                    aria-current={isCurrentQueue ? "true" : undefined}
-                    className="flex min-h-14 min-w-0 flex-1 items-center gap-2 rounded-2xl py-2 pl-3.5 pr-1 text-left cursor-pointer"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className={`truncate text-sm font-semibold ${isCurrentQueue ? "text-blue-800" : "text-slate-800"}`}>
-                        {queue.name}
-                      </div>
-                      <div className="mt-0.5 truncate text-xs text-slate-500">
-                        {queue.status === "planned" ? (
+      {isPending ? (
+        <p className={styles.note}>Loading queues...</p>
+      ) : isError ? (
+        <p className={styles.note}>
+          Could not load queues.{" "}
+          <button type="button" onClick={() => void refetch()} className={styles.all}>
+            Try again
+          </button>
+        </p>
+      ) : queues.length === 0 ? (
+        <p className={styles.note}>No queues yet.</p>
+      ) : (
+        <ul className={styles.cards}>
+          {visibleQueues.map((queue) => {
+            const isCurrentQueue = queue.id === currentQueueId;
+            return (
+              <li key={queue.id} className={isCurrentQueue ? styles.current : ""}>
+                <button type="button" onClick={() => onOpenQueue(queue.id)} aria-current={isCurrentQueue ? "true" : undefined} className={styles.open}>
+                  <b>{queue.name}</b>
+                  <small>
+                    {queue.status === "planned" ? (
+                      <>
+                        <i>Planned</i>
+                        {queue.startsAt && ` · ${formatSessionDate(queue.startsAt)}`} · {queue.signupCount} going
+                      </>
+                    ) : (
+                      <>
+                        {queue.gameMode === "doubles" ? "Doubles" : "Singles"} · {queue.playerCount} players
+                        {queue.updatedAt && (
                           <>
-                            <span className="font-semibold text-amber-700">Planned</span>
-                            {queue.startsAt && ` · ${formatSessionDate(queue.startsAt)}`} · {queue.signupCount} going
-                          </>
-                        ) : (
-                          <>
-                            {queue.gameMode === "doubles" ? "Doubles" : "Singles"} · {queue.playerCount} players
-                            {queue.updatedAt && (
-                              <>
-                                {" · "}
-                                <time dateTime={queue.updatedAt} title={formatDateTime(queue.updatedAt)}>
-                                  {formatRelativeDate(queue.updatedAt)}
-                                </time>
-                              </>
-                            )}
+                            {" · "}
+                            <time dateTime={queue.updatedAt} title={formatDateTime(queue.updatedAt)}>
+                              {formatRelativeDate(queue.updatedAt)}
+                            </time>
                           </>
                         )}
-                      </div>
-                    </div>
-                    {isCurrentQueue && (
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3} aria-hidden="true">
-                        <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
-                      </svg>
+                      </>
                     )}
-                  </button>
+                  </small>
+                </button>
+                <MoreMenu
+                  label={`More actions for ${queue.name}`}
+                  placement="left"
+                  items={[
+                    { label: queue.status === "planned" ? "Edit name, date & time" : "Rename queue", onSelect: () => onEditQueue(queue) },
+                    { label: "Delete queue", tone: "danger", onSelect: () => onDeleteQueue({ id: queue.id, name: queue.name }) },
+                  ]}
+                />
+              </li>
+            );
+          })}
+        </ul>
+      )}
 
-                  <MoreMenu
-                    label={`More actions for ${queue.name}`}
-                    placement="left"
-                    items={[
-                      { label: queue.status === "planned" ? "Edit name, date & time" : "Rename queue", onSelect: () => onEditQueue(queue) },
-                      { label: "Delete queue", tone: "danger", onSelect: () => onDeleteQueue({ id: queue.id, name: queue.name }) },
-                    ]}
-                  />
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </div>
-
-      <div className="border-t border-sky-100 px-4 py-2.5">
-        <Link to="/landing" className="text-sm font-semibold text-blue-600 hover:underline">
-          See all queues →
-        </Link>
-      </div>
+      <Link to="/landing" className={styles.all}>
+        See all queues →
+      </Link>
     </div>
   );
 }

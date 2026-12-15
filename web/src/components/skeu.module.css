@@ -29,6 +29,10 @@
 .blue:hover:not(:disabled) { background: #3474f2; }
 .blue:active:not(:disabled) { box-shadow: inset 0 2px 4px rgba(8, 28, 90, 0.45), 0 0 0 1px #1a46ab; }
 
+.red { color: #fff; background: linear-gradient(#d94343, #b91c1c 65%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 3px 0 1px #7a1010, 0 7px 10px rgba(90, 15, 15, 0.28); }
+.red:hover:not(:disabled) { background: #c92a2a; }
+.red:active:not(:disabled) { box-shadow: inset 0 2px 4px rgba(70, 5, 5, 0.5), 0 0 0 1px #7a1010; }
+
 .gold { color: #3f2a00; background: linear-gradient(#ffdb73, #f7b92f 60%, #eba91b); text-shadow: 0 1px 0 rgba(255, 240, 190, 0.8); box-shadow: inset 0 1.5px 0 rgba(255, 250, 225, 0.9), 0 4px 0 #a86f05, 0 5px 0 1px #5e3d00, 0 8px 9px rgba(0, 25, 10, 0.4); }
 .gold:hover:not(:disabled) { background: linear-gradient(#ffe28c, #fbc544 60%, #efb12a); }
 .gold:active:not(:disabled) { transform: translateY(4px); box-shadow: inset 0 2px 4px rgba(90, 55, 0, 0.45), 0 1px 0 1px #5e3d00; }
