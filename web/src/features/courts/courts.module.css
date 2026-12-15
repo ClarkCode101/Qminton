@@ -23,10 +23,14 @@
 .main { min-width: 206px; font-size: 17px; }
 
 /* ---------- courts ---------- */
+.courtsArea { grid-area: courts; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); container-type: inline-size; }
 /* The negative margin + padding keep the shadows visible when this scrolls on very short screens. */
 .courts {
-  grid-area: courts; min-height: 0; overflow-y: auto; display: grid; gap: 18px; margin: -4px -12px 0 -4px; padding: 4px 12px 10px 4px;
-  grid-auto-rows: minmax(196px, 1fr); grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); scrollbar-width: thin;
+  --shown: var(--cols); --gap: 18px;
+  /* A court is wider than it is tall: its height stops at 60% of its width (+ header and buttons), centered on the floor. */
+  --tallest: calc((100cqi - (var(--shown) - 1) * var(--gap)) / var(--shown) * 0.6 + 110px);
+  min-height: 0; overflow-y: auto; display: grid; gap: var(--gap); margin: -4px -12px 0 -4px; padding: 4px 12px 10px 4px;
+  grid-auto-rows: minmax(196px, var(--tallest)); align-content: safe center; grid-template-columns: repeat(var(--shown), minmax(0, 1fr)); scrollbar-width: thin;
 }
 /* In the "View all courts" overlay: fixed height, as many per row as fit. */
 .overlayCourts { --skeu-font: "Archivo Variable", "Segoe UI", sans-serif; display: grid; gap: 18px; grid-auto-rows: 290px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); padding-bottom: 8px; font-family: var(--skeu-font); }
@@ -98,6 +102,30 @@
   .longClock b { width: 10px; font-size: 12px; }
 }
 
+/* ---------- upright court (2 or 3 courts): team 1 above the net, team 2 below ---------- */
+/* Follows the court's own shape, set by .two / .three further down. "Won" sits with its team, the clock on the net. */
+@container (max-aspect-ratio: 9/10) and (min-height: 380px) {
+  .inner { grid-template-rows: auto minmax(0, 1fr); }
+  .mat {
+    grid-area: 2 / 1;
+    background:
+      linear-gradient(rgba(241, 246, 236, 0.6) 0 0) 0 35.2% / 100% 2px no-repeat,
+      linear-gradient(rgba(241, 246, 236, 0.6) 0 0) 0 64.8% / 100% 2px no-repeat,
+      linear-gradient(rgba(241, 246, 236, 0.6) 0 0) 5% 0 / 2px 100% no-repeat,
+      linear-gradient(rgba(241, 246, 236, 0.6) 0 0) 95% 0 / 2px 100% no-repeat,
+      #1a7a3a;
+  }
+  .mat::after { left: -8px; right: -8px; top: 50%; bottom: auto; width: auto; height: 6px; margin: -3px 0 0; background: linear-gradient(#fff, #c3cac4); box-shadow: 2px 4px 5px rgba(0, 25, 10, 0.6); }
+  .team { left: 0; right: 0; width: auto; gap: clamp(5px, 2cqh, 18px); }
+  .team1 { bottom: 50%; padding: 56px 0 22px; }
+  .team2 { top: 50%; padding: 22px 0 56px; }
+  .tag { width: min(70cqi, 270px); height: clamp(28px, 8.6cqh, 58px); font-size: clamp(17px, min(6cqh, 9cqi), 31px); }
+  .longName { font-size: clamp(15px, min(5cqh, 7cqi), 26px); }
+  .foot { grid-area: 2 / 1; z-index: 1; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding: 13px 0; pointer-events: none; }
+  .foot > * { pointer-events: auto; }
+  .foot .won { width: min(70cqi, 270px); }
+}
+
 /* ---------- clipboard ---------- */
 .list { grid-area: list; position: relative; min-height: 0; display: flex; padding: 30px 11px 11px; border-radius: 16px; background: linear-gradient(120deg, #9a6b43, #815534); box-shadow: inset 0 1px 1px rgba(255, 220, 180, 0.5), 0 4px 0 #5e3b21, 0 11px 18px rgba(60, 40, 20, 0.28); }
 .list::before { content: ""; position: absolute; z-index: 2; left: 50%; top: -7px; width: 128px; height: 33px; margin-left: -64px; border-radius: 16px 16px 5px 5px; background: linear-gradient(#f6f7f8, #bcc3c9 55%, #98a0a7); box-shadow: inset 0 1px 0 #fff, 0 3px 4px rgba(40, 20, 0, 0.4); }
@@ -157,7 +185,7 @@
   .top .main { min-width: 172px; padding: 0 12px; font-size: 16px; }
   .top .custom { padding: 0 14px; }
   .counter output { min-width: 68px; }
-  .courts { gap: 16px; }
+  .courts { --gap: 16px; }
 }
 @media (max-width: 1230px) {
   .top .plateBox { flex: 1 1 0; max-width: none; }
@@ -175,7 +203,16 @@
   .counter { margin-right: auto; }
 }
 @media (max-width: 900px) {
-  .courts { grid-template-columns: repeat(min(var(--cols), 2), minmax(0, 1fr)); }
+  .courts { --shown: min(var(--cols), 2); }
+}
+/* ---------- upright courts: room for 2 or 3 side by side, and tall enough ---------- */
+@media (min-width: 621px) and (min-height: 620px) {
+  .two { container-type: size; }
+  .two .courts { --tallest: calc((100cqi - var(--gap)) / 2 * 2.1 + 70px); grid-template-columns: repeat(2, minmax(0, max(300px, 70cqh))); justify-content: center; }
+}
+@media (min-width: 901px) and (min-height: 620px) {
+  .three { container-type: size; }
+  .three .courts { --tallest: calc((100cqi - 2 * var(--gap)) / 3 * 2.1 + 70px); grid-template-columns: repeat(3, minmax(0, max(300px, 70cqh))); justify-content: center; }
 }
 /* ---------- phones: one court per row, the page scrolls ---------- */
 @media (max-width: 620px) {

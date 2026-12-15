@@ -575,6 +575,15 @@ Frontend only, no SQL. Checked `/`, `/login` and `/landing` (fake data) in headl
 - Intro page: the clipboard, QR stand and receipt follow the screen width (text was cut off at 320px).
 - Navbar Queues popup: centered on phones; it ran off the right edge on the landing page.
 
+### 🧪 Courts keep a court's shape (owner's screenshots, 2026-12-15; committed and pushed, owner tests)
+Frontend only. With 2 or 3 courts the mats stretched down the whole screen (square, or taller than wide). Now a court's
+height stops at 60% of its width + 110px (header and buttons) and the courts sit centered on the floor
+(`--tallest` in `courts.module.css`, measured from the new `courtsArea` wrapper). Checked 1–6 courts at 8 screen sizes.
+- Then (owner's idea): **2 or 3 courts stand upright** and fill the height: team 1 above the net, team 2 below, each
+  "Won" button with its own team, the clock on the net. Needs a screen at least 620 tall and 621 wide (2 courts) or
+  901 wide (3 courts); phones, 1 court and 4–6 courts stay sideways. Same markup: `.two` / `.three` set the size, a
+  container query on the court's shape turns it. Public display and "View all courts" unchanged.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 
