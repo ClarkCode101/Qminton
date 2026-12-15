@@ -205,7 +205,16 @@
 @media (max-width: 900px) {
   .courts { --shown: min(var(--cols), 2); }
 }
-/* ---------- upright courts: room for 2 or 3 side by side, and tall enough ---------- */
+/* ---------- sideways courts: the width follows the height, so they don't look stretched ---------- */
+/* About 2.3 times as wide as tall (a real court is 2.2), centered; 124px = header and buttons. */
+@media (min-width: 901px) and (min-height: 521px) {
+  .courtsArea { container-type: size; }
+  .courts {
+    --widest: max(360px, calc(((100cqh - (var(--rows) - 1) * var(--gap)) / var(--rows) - 124px) * 2.3 + 26px));
+    grid-template-columns: repeat(var(--shown), minmax(0, var(--widest))); justify-content: center;
+  }
+}
+/* ---------- upright courts: room for 2, 3 or 4 side by side, and tall enough ---------- */
 @media (min-width: 621px) and (min-height: 620px) {
   .two { container-type: size; }
   .two .courts { --tallest: calc((100cqi - var(--gap)) / 2 * 2.1 + 70px); grid-template-columns: repeat(2, minmax(0, max(300px, 70cqh))); justify-content: center; }
@@ -213,6 +222,12 @@
 @media (min-width: 901px) and (min-height: 620px) {
   .three { container-type: size; }
   .three .courts { --tallest: calc((100cqi - 2 * var(--gap)) / 3 * 2.1 + 70px); grid-template-columns: repeat(3, minmax(0, max(300px, 70cqh))); justify-content: center; }
+}
+@media (min-width: 901px) and (min-height: 620px) {
+  /* 4 in a row only when each gets about 260px (always with the player list hidden on a laptop); else 2 x 2. */
+  @container (min-width: 1090px) {
+    .four .courts { --shown: 4; --tallest: calc((100cqi - 3 * var(--gap)) / 4 * 2.1 + 70px); grid-template-columns: repeat(4, minmax(0, max(300px, 70cqh))); }
+  }
 }
 /* ---------- phones: one court per row, the page scrolls ---------- */
 @media (max-width: 620px) {

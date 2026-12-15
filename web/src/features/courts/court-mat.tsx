@@ -157,15 +157,17 @@ interface Props {
   layout?: "fill" | "scroll";
 }
 
+const UPRIGHT_CLASS: Record<number, string> = { 2: styles.two, 3: styles.three, 4: styles.four };
+
 export function CourtMats({ courts, onFinish, onRematch, layout = "fill" }: Props) {
   const columns = courts.length <= 1 ? 1 : courts.length === 2 || courts.length === 4 ? 2 : 3;
   const mats = courts.map((court) => <CourtMat key={court.courtNo} court={court} onFinish={onFinish} onRematch={onRematch} />);
 
   if (layout === "scroll") return <div className={styles.overlayCourts}>{mats}</div>;
   return (
-    // 2 or 3 courts stand upright when the screen has the height for it (owner, 2026-12-15).
-    <div className={`${styles.courtsArea} ${courts.length === 2 ? styles.two : courts.length === 3 ? styles.three : ""}`}>
-      <div className={styles.courts} style={{ "--cols": columns } as CSSProperties}>
+    // 2 to 4 courts stand upright when there is room for them in one row (owner, 2026-12-15).
+    <div className={`${styles.courtsArea} ${UPRIGHT_CLASS[courts.length] ?? ""}`}>
+      <div className={styles.courts} style={{ "--cols": columns, "--rows": Math.ceil(courts.length / columns) } as CSSProperties}>
         {mats}
       </div>
     </div>

@@ -583,6 +583,10 @@ height stops at 60% of its width + 110px (header and buttons) and the courts sit
   "Won" button with its own team, the clock on the net. Needs a screen at least 620 tall and 621 wide (2 courts) or
   901 wide (3 courts); phones, 1 court and 4–6 courts stay sideways. Same markup: `.two` / `.three` set the size, a
   container query on the court's shape turns it. Public display and "View all courts" unchanged.
+- Then (owner: 1 and 4 courts looked stretched with the player list hidden; committed and pushed, owner tests): from 901 wide, a sideways
+  court's **width follows its height** (`--widest`, about 2.3 : 1, at least 360px) and the courts are centered; also for
+  5–6. **4 courts = 4 upright in one row** (`.four`) when the courts area is at least 1090 wide, else 2 × 2. This replaces
+  "4 courts stay sideways" above. Checked 1–6 courts, list shown and hidden, at 7 sizes.
 
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
