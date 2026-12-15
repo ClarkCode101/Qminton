@@ -567,6 +567,14 @@ popup register; 3 = list + register beside it, machine on top and the receipt ha
 - Not restyled yet: Payment activity, Split a fee, Billing setup, Charge or refund, Undo dialog (old look).
 - Checked at 1850, 1510×720, 1280, 1180, 1024, 820, 390, 844×390, long names, empty queue. Tests: 239.
 
+### 🧪 Landing pages fit every screen (owner, 2026-12-15; committed and pushed, owner tests)
+Frontend only, no SQL. Checked `/`, `/login` and `/landing` (fake data) in headless Edge at 17 sizes, 280 to 3840 wide.
+- `/landing`: on phones (also held sideways) the **whole page scrolls**; before, only the list did and at 844×390 just
+  15px of it was visible. Tablets / laptops keep the fixed panel. New Tailwind variant `roomy` (`index.css`) =
+  at least 768 wide and 600 tall. Search + sort share one line (two lines below 360px).
+- Intro page: the clipboard, QR stand and receipt follow the screen width (text was cut off at 320px).
+- Navbar Queues popup: centered on phones; it ran off the right edge on the landing page.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 

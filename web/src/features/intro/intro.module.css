@@ -36,7 +36,7 @@
 
 /* ---------- keys (buttons you press) ---------- */
 .key {
-  display: inline-block; border: 0; cursor: pointer; text-decoration: none; text-align: center; color: #fff;
+  display: inline-block; border: 0; cursor: pointer; text-decoration: none; text-align: center; white-space: nowrap; color: #fff;
   font: 700 18px/1 "Archivo Variable", sans-serif; padding: 19px 28px 20px; border-radius: 14px; position: relative;
   background: linear-gradient(#4f8dfb, #2563eb 55%, #1f57d6);
   text-shadow: 0 -1px 0 rgba(8,28,90,.55);
@@ -210,10 +210,10 @@
 .say { width: 100%; max-width: 470px; text-shadow: 0 1px 2px rgba(0,30,15,.45); }
 .title { font-size: clamp(29px, 2.7vw, 42px); line-height: 1.04; font-weight: 820; letter-spacing: -.018em; text-wrap: balance; }
 .say p { margin-top: 12px; }
-.thing { min-height: 390px; display: grid; place-items: center; width: 100%; }
+.thing { min-height: 390px; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; width: 100%; }
 
 /* clipboard */
-.clip { position: relative; width: 310px; padding: 44px 16px 18px; border-radius: 14px; rotate: -2.5deg; color: #1d2b52;
+.clip { position: relative; width: min(100%, 310px); padding: 44px 16px 18px; border-radius: 14px; rotate: -2.5deg; color: #1d2b52;
   background: var(--noise), linear-gradient(120deg, #8a5733, #6f4224);
   box-shadow: inset 0 1px 1px rgba(255,210,160,.5), inset 0 -2px 2px rgba(30,10,0,.6), 10px 18px 24px rgba(0,22,10,.55), 3px 5px 5px rgba(0,22,10,.4); }
 .clip .jaw { position: absolute; left: 50%; top: -15px; width: 142px; height: 52px; margin-left: -71px; border-radius: 26px 26px 6px 6px; z-index: 2;
@@ -230,12 +230,12 @@
 .sheet s { text-decoration: line-through 2px #b91c1c; opacity: .75; }
 
 /* QR stand */
-.stand { position: relative; width: 250px; rotate: 2deg; }
+.stand { position: relative; width: min(100% - 40px, 250px); rotate: 2deg; }
 .card { position: relative; z-index: 1; padding: 24px 26px 20px; border-radius: 12px; color: var(--ink); text-align: center; font-weight: 750; font-size: 21px;
   background: linear-gradient(#fff, #f1f4f7); box-shadow: inset 0 0 0 2px #fff, 0 0 0 8px rgba(225,243,255,.36), 0 0 0 9px rgba(255,255,255,.65), 12px 22px 26px rgba(0,22,10,.5); }
 .card svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; margin-top: 14px; }
 .card::after { content: ""; position: absolute; inset: -8px; border-radius: 18px; background: linear-gradient(128deg, rgba(255,255,255,.75) 0 12%, rgba(255,255,255,.12) 30%, transparent 30.5% 70%, rgba(255,255,255,.28) 70.5% 78%, transparent 78.5%); pointer-events: none; opacity: .55; }
-.foot { position: relative; margin: 6px auto 0; width: 290px; left: -20px; height: 40px; border-radius: 10px;
+.foot { position: relative; margin: 6px 0 0; width: calc(100% + 40px); left: -20px; height: 40px; border-radius: 10px;
   background: linear-gradient(rgba(255,255,255,.6), rgba(190,225,240,.34) 30%, rgba(255,255,255,.22)); box-shadow: inset 0 2px 0 rgba(255,255,255,.9), inset 0 -2px 2px rgba(255,255,255,.5), 12px 18px 18px rgba(0,22,10,.45); }
 
 /* TV */
@@ -254,7 +254,7 @@
 .next b { font-weight: 800; }
 
 /* receipt */
-.receipt { position: relative; width: 268px; rotate: -1.6deg; color: #2a2a2a; filter: drop-shadow(9px 15px 11px rgba(0,22,10,.5)) drop-shadow(1px 2px 1px rgba(0,22,10,.4)); }
+.receipt { position: relative; width: min(100%, 268px); rotate: -1.6deg; color: #2a2a2a; filter: drop-shadow(9px 15px 11px rgba(0,22,10,.5)) drop-shadow(1px 2px 1px rgba(0,22,10,.4)); }
 .slip { padding: 30px 24px 38px; font: 15px/1.7 "Cascadia Mono", Consolas, monospace;
   background: linear-gradient(176deg, transparent 31%, rgba(0,0,0,.07) 32%, transparent 36% 63%, rgba(0,0,0,.055) 64.5%, transparent 70%), linear-gradient(95deg, #e9e8e2, #fefefb 16% 78%, #e7e6df);
   clip-path: polygon(0 8px, 4% 0, 8% 8px, 12% 0, 16% 8px, 20% 0, 24% 8px, 28% 0, 32% 8px, 36% 0, 40% 8px, 44% 0, 48% 8px, 52% 0, 56% 8px, 60% 0, 64% 8px, 68% 0, 72% 8px, 76% 0, 80% 8px, 84% 0, 88% 8px, 92% 0, 96% 8px, 100% 0, 100% calc(100% - 8px), 96% 100%, 92% calc(100% - 8px), 88% 100%, 84% calc(100% - 8px), 80% 100%, 76% calc(100% - 8px), 72% 100%, 68% calc(100% - 8px), 64% 100%, 60% calc(100% - 8px), 56% 100%, 52% calc(100% - 8px), 48% 100%, 44% calc(100% - 8px), 40% 100%, 36% calc(100% - 8px), 32% 100%, 28% calc(100% - 8px), 24% 100%, 20% calc(100% - 8px), 16% 100%, 12% calc(100% - 8px), 8% 100%, 4% calc(100% - 8px), 0 100%); }
@@ -292,7 +292,7 @@
   .end { padding-block: 56px 330px; } .end .shuttle { right: auto; left: 34px; top: auto; bottom: 80px; }
 }
 @media (max-width: 560px) {
-  .headline { font-size: 50px; } .end .shuttle { left: 20px; bottom: 34px; width: 92px; }
+  .headline { font-size: clamp(38px, 15.6vw, 50px); } .end .shuttle { left: 20px; bottom: 34px; width: 92px; }
   .brand { font-size: 23px; } .pin, .pin svg { width: 44px; height: 44px; }
   .board { padding: 14px; } .face { padding: 14px 12px 20px; }
   .bar { flex-wrap: wrap; gap: 12px; } .bar .key { width: 100%; order: 3; }
@@ -300,6 +300,11 @@
   .peg .tag { width: 100%; padding-inline: 11px 2px; }
   .tag { font-size: 18px; width: 100px; padding-top: 13px; } .side .tag { padding-top: 10px; }
   .zone { padding-inline: 12px; }
+}
+/* Very narrow phones (folded phones, 280px) */
+@media (max-width: 340px) {
+  .brand { font-size: 20px; gap: 10px; } .pin, .pin svg { width: 38px; height: 38px; }
+  .top .key { padding-inline: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mat *, .mat *::before, .mat *::after { animation: none !important; transition: none !important; }

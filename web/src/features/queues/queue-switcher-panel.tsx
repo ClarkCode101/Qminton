@@ -30,7 +30,8 @@ export function QueueSwitcherPanel({ currentQueueId, onOpenQueue, onNewQueue, on
   ];
 
   return (
-    <div className="queue-list-panel absolute bottom-[calc(100%+0.75rem)] left-0 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-sky-200 bg-white shadow-[0_20px_40px_rgba(14,116,144,0.16)]">
+    // Phones: centered over the navbar, so it can't run off the right edge.
+    <div className="queue-list-panel absolute bottom-[calc(100%+0.75rem)] left-0 max-sm:left-1/2 max-sm:-translate-x-1/2 z-50 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-3xl border border-sky-200 bg-white shadow-[0_20px_40px_rgba(14,116,144,0.16)]">
       <div className="flex items-center justify-between gap-2 border-b border-sky-100 px-4 py-3">
         <h2 className="text-base font-bold text-slate-900">Queues</h2>
         <button

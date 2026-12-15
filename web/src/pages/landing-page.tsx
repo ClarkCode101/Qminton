@@ -59,9 +59,10 @@ export function LandingPage() {
   const totalUnpaid = queues.reduce((total, queue) => total + (queue.totalBilled - queue.totalCollected), 0);
 
   return (
-    // Full-height panel like the Courts screen: the white panel reaches down to the
-    // navbar, and only the card list scrolls when there are many queues.
-    <div className={`flex h-screen flex-col overflow-hidden ${pageBackgroundClass}`}>
+    // Tablets and laptops ("roomy"): full-height panel like the Courts screen, only the
+    // card list scrolls. Phones (also sideways): the whole page scrolls, because the
+    // header would leave almost no room for the list.
+    <div className={`flex min-h-dvh flex-col roomy:h-dvh roomy:overflow-hidden ${pageBackgroundClass}`}>
       {showNewQueue && <CreateQueueDialog onClose={() => setShowNewQueue(false)} />}
 
       {queuePendingDeletion && (
@@ -72,8 +73,8 @@ export function LandingPage() {
 
       <Navbar queueId={null} />
 
-      <main className="app-shell-safe-bottom mx-auto flex min-h-0 w-full max-w-6xl flex-1 flex-col p-4 sm:p-5 lg:p-6">
-        <section className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-sky-200 bg-white/95 shadow-sm backdrop-blur-sm">
+      <main className="app-shell-safe-bottom mx-auto flex w-full max-w-6xl flex-1 flex-col p-3 min-[360px]:p-4 sm:p-5 lg:p-6 roomy:min-h-0">
+        <section className="flex flex-1 flex-col rounded-[28px] roomy:min-h-0 border border-sky-200 bg-white/95 shadow-sm backdrop-blur-sm">
           <header className="shrink-0 border-b border-sky-100 px-4 py-3 sm:px-5 sm:py-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
               <div className="min-w-0">
@@ -96,10 +97,10 @@ export function LandingPage() {
             </div>
           </header>
 
-          <div className="flex min-h-0 flex-1 flex-col p-4 sm:p-5">
+          <div className="flex flex-1 flex-col p-4 sm:p-5 roomy:min-h-0">
             {showSearchTools && (
-              <div className="mb-4 flex shrink-0 flex-col gap-2 rounded-2xl border border-sky-100 bg-slate-50/80 px-3 py-2 sm:flex-row sm:items-center">
-                <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-sky-100 bg-white px-3 py-1.5 focus-within:border-sky-200">
+              <div className="mb-4 flex shrink-0 items-center gap-2 rounded-2xl border border-sky-100 bg-slate-50/80 px-2 py-2 max-[359px]:flex-wrap sm:px-3">
+                <label className="flex min-w-0 flex-1 items-center gap-2 rounded-full border border-sky-100 bg-white px-3 py-1.5 max-[359px]:basis-full focus-within:border-sky-200">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                     <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z" />
                   </svg>
@@ -113,7 +114,7 @@ export function LandingPage() {
                   />
                 </label>
 
-                <div className="inline-flex h-9 shrink-0 items-center gap-1 self-start rounded-full bg-slate-100 p-1 sm:self-auto">
+                <div className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-slate-100 p-1">
                   {QUEUE_SORT_OPTIONS.map((option) => (
                     <button
                       key={option.id}
@@ -148,7 +149,7 @@ export function LandingPage() {
                 <p className="mt-1 text-sm text-slate-500">Try a different search.</p>
               </div>
             ) : (
-              <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 pb-1">
+              <div className="-mx-1 flex-1 px-1 pb-1 roomy:min-h-0 roomy:overflow-y-auto">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {visibleQueues.map((queue) => (
                     <QueueDeckCard

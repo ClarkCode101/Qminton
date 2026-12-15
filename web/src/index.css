@@ -5,6 +5,9 @@
 @import "@fontsource-variable/geist-mono";
 
 @custom-variant dark (&:is(.dark *));
+/* Screens with room for a fixed panel that scrolls inside (tablets, laptops).
+   Phones, and phones held sideways, scroll the whole page instead. */
+@custom-variant roomy (@media (min-width: 48rem) and (min-height: 37.5rem));
 
 /*
  * shadcn/ui tokens. We deliberately do NOT override Tailwind's radius scale
