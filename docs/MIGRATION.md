@@ -592,6 +592,11 @@ height stops at 60% of its width + 110px (header and buttons) and the courts sit
   size and a wider tag (`longName` / `veryLongName`). Only names like "John Christopher Santos" on the narrowest
   courts (5–6 courts, iPad sideways, players shown) still end in "…". Courts tab + View all courts; not the display.
 
+### ⚠️ Cloudflare deploys had stopped (found 2026-12-15)
+`qminton.pages.dev` stayed on `352ead9` (2026-10-21): no build started for any later push, so nothing from Custom match
+on was live. The code builds fine from a clean clone. The owner reconnected Cloudflare and GitHub on 2026-12-15.
+After a push, check that the commit has a "Cloudflare Pages" check on GitHub.
+
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.
 
