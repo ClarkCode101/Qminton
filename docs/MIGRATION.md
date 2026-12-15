@@ -587,6 +587,10 @@ height stops at 60% of its width + 110px (header and buttons) and the courts sit
   court's **width follows its height** (`--widest`, about 2.3 : 1, at least 360px) and the courts are centered; also for
   5–6. **4 courts = 4 upright in one row** (`.four`) when the courts area is at least 1090 wide, else 2 × 2. This replaces
   "4 courts stay sideways" above. Checked 1–6 courts, list shown and hidden, at 7 sizes.
+- Singles checked too (2026-12-15): same layout, "Won" top / bottom and Rematch send the right team; no change needed.
+- **Long names on two lines** (owner; committed and pushed, owner tests): name tags over 8 letters may wrap, over 16 also get a smaller
+  size and a wider tag (`longName` / `veryLongName`). Only names like "John Christopher Santos" on the narrowest
+  courts (5–6 courts, iPad sideways, players shown) still end in "…". Courts tab + View all courts; not the display.
 
 ### ❓ Waiting on the owner
 Owner pushes (navbar labels + never-repeat-teammates), tests on the deployed site. Then: Billing tab review or step 13.

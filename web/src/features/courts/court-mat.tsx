@@ -9,8 +9,14 @@ import type { WinnerTeam } from "@/services/matches";
 
 type CourtAction = (courtNo: number, winnerTeam: WinnerTeam) => void;
 
-// Longer names get a smaller size so they fit on the tag.
+// Longer names get a smaller size and may use two lines, so they can be read in full.
 const LONG_NAME = 8;
+const VERY_LONG_NAME = 16;
+
+function getNameClass(name: string) {
+  if (name.length <= LONG_NAME) return "";
+  return name.length <= VERY_LONG_NAME ? styles.longName : `${styles.longName} ${styles.veryLongName}`;
+}
 
 function TrophyIcon() {
   return (
@@ -27,7 +33,7 @@ function Team({ players, side }: { players: CourtView["team1"]; side: string }) 
         <div
           key={player.id}
           title={player.name}
-          className={`${styles.tag} ${player.name.length > LONG_NAME ? styles.longName : ""}`}
+          className={`${styles.tag} ${getNameClass(player.name)}`}
           style={player.skill && ({ "--skill": SKILL_COLOR[player.skill] } as CSSProperties)}
         >
           <span>{player.name}</span>

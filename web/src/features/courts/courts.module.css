@@ -80,7 +80,10 @@
 .team2 .tag { animation-delay: 0.07s; }
 .tag::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 10px; background: var(--skill, #cbd5e1); box-shadow: inset -1px 0 1px rgba(0, 0, 0, 0.2); }
 .tag span { max-width: 100%; overflow: hidden; line-height: 1.5; text-overflow: ellipsis; }
-.longName { font-size: clamp(15px, min(7cqh, 5.9cqi), 26px); }
+/* Up to two lines (owner, 2026-12-15); the tag grows a little when it needs to. */
+.longName { height: auto; min-height: clamp(28px, 15.4cqh, 58px); padding-block: 2px 0; font-size: clamp(15px, min(7cqh, 5.9cqi), 26px); text-align: center; white-space: normal; }
+.longName span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding: 2px 1px 0; line-height: 1.12; overflow-wrap: anywhere; text-wrap: balance; }
+.veryLongName { width: min(43cqi, 250px); padding-inline: 13px 3px; font-size: clamp(13px, min(6.2cqh, 4.2cqi), 24px); }
 @keyframes tag-in { from { opacity: 0; transform: translateY(-14px); } }
 
 .foot { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 11px; align-items: center; min-height: 44px; }
@@ -120,7 +123,8 @@
   .team1 { bottom: 50%; padding: 56px 0 22px; }
   .team2 { top: 50%; padding: 22px 0 56px; }
   .tag { width: min(70cqi, 270px); height: clamp(28px, 8.6cqh, 58px); font-size: clamp(17px, min(6cqh, 9cqi), 31px); }
-  .longName { font-size: clamp(15px, min(5cqh, 7cqi), 26px); }
+  .longName { height: auto; min-height: clamp(28px, 8.6cqh, 58px); font-size: clamp(15px, min(5cqh, 7cqi), 26px); }
+  .veryLongName { width: min(70cqi, 270px); font-size: clamp(14px, min(3.7cqh, 6.4cqi), 24px); }
   .foot { grid-area: 2 / 1; z-index: 1; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); justify-items: center; padding: 13px 0; pointer-events: none; }
   .foot > * { pointer-events: auto; }
   .foot .won { width: min(70cqi, 270px); }
